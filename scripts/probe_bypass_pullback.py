@@ -25,6 +25,14 @@ Everything downstream is the first stage's, unchanged: the same rows §5.1 probe
 four places, the same random twin at each width, and the same verdict — not the level
 anywhere and not the gain anywhere, but the difference between the pulled-back span and a
 random span of the same width.
+
+The pullback itself (`pull_back`, `orthonormal`) lives in `taskalign.analysis.jacobian`,
+because §8.5's third step builds the subspace it aligns inside the same way.
+
+Reads the reported runs, or with `retake` the runs that retake them at five seeds
+(context.md §8), and files the latter under `analyses/retake/`. What it prints per seed
+is what a reading of the signs needs; how many of five seeds must agree is not decided
+here (§8, the opening).
 """
 
 from __future__ import annotations
@@ -39,23 +47,26 @@ from taskalign.analysis import (
     ARMS,
     CHECKPOINT_NAME,
     MODEL,
-    SEEDS,
-    TIMESTAMP,
     WHERE,
     analysis_path,
     answer_token_rows,
+    chosen_runs,
     delta,
     gain,
+    interval,
     jacobian_batches,
     keep_frequent,
     load_for_jacobian,
     majority_floor,
+    orthonormal,
     output_basis,
     probe_accuracy,
+    pull_back,
     random_bases,
     reported_gain,
     representations,
     require_checkpoints,
+    run_ids,
     scorable,
     scores,
     seed_deltas,
@@ -63,10 +74,9 @@ from taskalign.analysis import (
     split_mask,
     splitter,
     summarize_places,
-    vjp_at_site,
 )
 from taskalign.config import cfg
-from taskalign.models import SmolVLM, build_smolvlm
+from taskalign.models import build_smolvlm
 from taskalign.utils import load_json, save_json
 
 # The same widths the first stage swept, so the two are read on one axis.
@@ -79,37 +89,9 @@ DIMS = (8, 32, 128)
 PROMPTS = 64
 BATCH   = 8
 
-OUT_PATH = analysis_path(__file__)
-
-
-def pull_back(
-    vlm: SmolVLM, batches: list[dict[str, Any]], directions: torch.Tensor
-) -> torch.Tensor:
-    """Every direction carried from the output layer back to the site — `(H, m)` in, `(H, m)` out.
-
-    The mean over prompts of each direction's gradient at the site. What is kept is the
-    direction of that mean; §A.4's third stage keeps its length instead, from the same
-    backward pass.
-    """
-    pulled = torch.zeros_like(directions)
-    counted = 0
-    for batch in batches:
-        grads, _, _ = vjp_at_site(vlm, batch, directions)
-        pulled += grads.sum(dim=0).T
-        counted += grads.size(0)
-    return pulled / counted
-
-
-def orthonormal(pulled: torch.Tensor) -> torch.Tensor:
-    """An orthonormal basis for the pulled-back directions, `(H, m)`.
-
-    Taken once at the widest `m` and sliced for the narrower ones: a reduced QR builds its
-    columns in order, so the leading `m` of it are exactly what QR of the leading `m`
-    columns would give. The order is the answer rows' own — their leading principal
-    directions — which is the order the first stage swept.
-    """
-    q, _ = torch.linalg.qr(pulled)
-    return q.contiguous()
+RUNS     = chosen_runs(__doc__)
+SEEDS    = RUNS.seeds
+OUT_PATH = analysis_path(__file__, RUNS)
 
 
 def rotation(pulled: torch.Tensor, original: torch.Tensor) -> float:
@@ -126,12 +108,12 @@ def rotation(pulled: torch.Tensor, original: torch.Tensor) -> float:
 
 
 if __name__ == "__main__":
-    require_checkpoints()
-    layer, hidden_width = site()
+    require_checkpoints(SEEDS, RUNS.variant)
+    layer, hidden_width = site(SEEDS, RUNS.variant)
 
     # The rows and the split are §5.1's, so the full-space fit below is checked against a
     # number that already exists rather than against itself.
-    _, signatures, _ = representations(ARMS[0], SEEDS[0])
+    _, signatures, _ = representations(ARMS[0], SEEDS[0], RUNS.variant)
     keep, _, labels = keep_frequent(signatures)
     rows, sub_labels, sub_train, n_classes = scorable(labels, split_mask(len(keep), splitter()))
 
@@ -153,14 +135,14 @@ if __name__ == "__main__":
     for arm in ARMS:
         results[arm] = {}
         for seed in SEEDS:
-            vlm, weight, source = load_for_jacobian(arm, seed, layer, cfg.device)
+            vlm, weight, source = load_for_jacobian(arm, seed, layer, cfg.device, RUNS.variant)
             span = output_basis(weight, answer_rows, max(DIMS))
             pulled = pull_back(vlm, batches, span)
             basis, turned = orthonormal(pulled), rotation(pulled, span)
             del vlm
             empty_cuda_cache()
 
-            features, _, _ = representations(arm, seed)
+            features, _, _ = representations(arm, seed, RUNS.variant)
             x = F.normalize(features[keep][rows].float(), dim=-1)
 
             entry: dict[str, Any] = {
@@ -212,21 +194,25 @@ if __name__ == "__main__":
         ))
 
     print("\ngain over baseline (proposal − baseline), against the random span of each width")
+    # Δ seed by seed, with its interval: what a reading of the signs or of the interval
+    # needs, filed without choosing between them (context.md §8, the opening).
+    deltas: dict[str, dict[str, Any]] = {}
     for m in DIMS:
         for side in ("in", "outside"):
             u, r = (gain(summary, f"{side}_{kind}_span_{m}") for kind in ("output", "random"))
             seeds = seed_deltas(results, m, side, SEEDS)
+            deltas.setdefault(str(m), {})[side] = interval(dict(zip(SEEDS, seeds, strict=True)))
             print(f"  m = {m:>3} {side:>7}  J(U) {u:+5.1f}pt  random {r:+5.1f}pt"
                   f"   Δ {delta(summary, m, side):+5.2f}pt"
                   f"   seeds " + " ".join(f"{value:+5.2f}" for value in seeds))
-    reported = reported_gain()
+    reported = reported_gain(RUNS)
     against = (
         f"← §5.1 reports {reported:+.1f}pt" if reported is not None else "← compare with §5.1"
     )
     print(f"  full space:  {gain(summary, 'full'):+5.1f}pt   {against}")
 
     save_json({
-        "timestamp": TIMESTAMP,
+        "run_ids": run_ids(RUNS),
         "checkpoint": CHECKPOINT_NAME,
         "stage": "pullback",
         "site_layer": layer,
@@ -238,5 +224,6 @@ if __name__ == "__main__":
         "floor": majority_floor(sub_labels, sub_train),
         "runs": results,
         "means": summary,
+        "deltas": deltas,
     }, OUT_PATH)
     print(f"\nwritten: {OUT_PATH}")

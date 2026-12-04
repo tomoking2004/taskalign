@@ -9,7 +9,8 @@ them and nothing can be re-run to check. They live here so that a single run
 reproduces all of them together, and so that a number that drifts is caught rather
 than believed.
 
-Everything reads the questions files on disk. Nothing depends on a training run.
+Everything reads the questions files on disk, and one comparison reads the base model's
+output layer as well. Nothing depends on a training run.
 """
 
 from __future__ import annotations
@@ -21,7 +22,11 @@ from itertools import combinations
 from pathlib import Path
 from typing import Any
 
-from taskalign.analysis import analysis_path
+import torch
+from huggingface_hub import hf_hub_download
+from safetensors import safe_open
+
+from taskalign.analysis import MODEL, PRIMARY_DIM, analysis_path, answer_token_rows, output_basis
 from taskalign.config import cfg
 from taskalign.data import GQADataset, task_signature
 from taskalign.utils import load_json, save_json
@@ -71,11 +76,12 @@ def split_profile(questions_path: Path) -> dict[str, Any]:
 
 
 def split_ids(questions_path: Path) -> dict[str, set[str]]:
-    """The question ids and image ids of one split, keeping neither file in memory."""
+    """The question ids, image ids and answers of one split, keeping none of the file."""
     entries: dict[str, dict[str, Any]] = load_json(questions_path)
     return {
         "question": set(entries),
         "image": {entry["imageId"] for entry in entries.values()},
+        "answer": {entry["answer"] for entry in entries.values()},
     }
 
 
@@ -89,6 +95,40 @@ def disjointness(ids: dict[str, dict[str, set[str]]]) -> list[dict[str, Any]]:
         for left, right in combinations(ids, 2)
         for kind in ("question", "image")
     ]
+
+
+def answer_vocabularies(answers: dict[str, set[str]]) -> dict[str, Any]:
+    """Whether §8.5's third step could take its answer directions from another split.
+
+    §A.4 builds its answer subspace from the report split's answers, and the third step
+    aligns inside the same subspace pulled back. Since that subspace becomes part of
+    training, the vocabulary of the training or the validation split would have kept the
+    report split out of it altogether. What each would have changed: how many report
+    answers it lacks, and how far its `U_m` lies from §A.4's, at the width the step aligns
+    at, on the base model's output layer — the mean and the smallest cosine of their
+    principal angles (1 for one subspace).
+    """
+    with safe_open(hf_hub_download(MODEL, "model.safetensors"), "pt") as weights:
+        output = weights.get_tensor("lm_head.weight").float()
+    reported = output_basis(output, answer_token_rows(answers[REPORTED], MODEL), PRIMARY_DIM)
+    compared = {}
+    for name in ("train", "val"):
+        rows = answer_token_rows(answers[name], MODEL)
+        basis = output_basis(output, rows, PRIMARY_DIM)
+        cosines = torch.linalg.svdvals(reported.double().T @ basis.double())
+        compared[name] = {
+            "answers": len(answers[name]),
+            "rows": len(rows),
+            "report_answers_absent": len(answers[REPORTED] - answers[name]),
+            "principal_cosine_mean": cosines.mean().item(),
+            "principal_cosine_min": cosines.min().item(),
+        }
+    return {
+        "width": PRIMARY_DIM,
+        REPORTED: {"answers": len(answers[REPORTED]),
+                   "rows": len(answer_token_rows(answers[REPORTED], MODEL))},
+        **compared,
+    }
 
 
 def entailment_agreement(questions_path: Path) -> dict[str, Any]:
@@ -278,6 +318,16 @@ if __name__ == "__main__":
         for entry in profile["most_common"][:5]:
             print(f"    {entry['count']:>7,}  {entry['signature']}")
 
+    vocabularies = answer_vocabularies({name: ids[name]["answer"] for name in SPLITS})
+    print(f"\nanswer vocabularies, against the {REPORTED} one "
+          f"({vocabularies[REPORTED]['answers']:,} answers, "
+          f"{vocabularies[REPORTED]['rows']:,} output rows)")
+    for name in ("train", "val"):
+        v = vocabularies[name]
+        print(f"  {name:>8}  {v['answers']:>6,} answers  ·  {v['report_answers_absent']:>3} of "
+              f"{REPORTED}'s absent  ·  U_{PRIMARY_DIM} principal cosine "
+              f"mean {v['principal_cosine_mean']:.2f}, min {v['principal_cosine_min']:.2f}")
+
     naming = operator_names_in_questions(SPLITS[REPORTED])
     print(f"\noperators naming themselves in the question ({REPORTED})")
     print(f"  {naming['named_operators']} of {naming['operators']} operators ever do."
@@ -292,6 +342,7 @@ if __name__ == "__main__":
         "disjointness": overlaps,
         "entailment_vs_signature": entailment,
         "signature_profiles": profiles,
+        "answer_vocabularies": vocabularies,
         "operator_names_in_questions": {"split": REPORTED} | naming,
     }, OUT_PATH)
     print(f"\nwritten: {OUT_PATH}")

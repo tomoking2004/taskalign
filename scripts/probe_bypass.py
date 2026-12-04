@@ -31,6 +31,11 @@ This is the first of the three stages in context.md §A.4. It answers "is the si
 the directions the output layer reads", not "did this arm come to depend on the site less
 than that one" — the latter needs the propagation from the site to the final layer, and is
 only worth its cost if this stage comes back undecided.
+
+Reads the reported runs, or with `retake` the runs that retake them at five seeds
+(context.md §8), and files the latter under `analyses/retake/`. What it prints per seed
+is what a reading of the signs needs; how many of five seeds must agree is not decided
+here (§8, the opening).
 """
 
 from __future__ import annotations
@@ -45,14 +50,14 @@ from taskalign.analysis import (
     CHECKPOINT_NAME,
     MIN_COUNT,
     MODEL,
-    SEEDS,
-    TIMESTAMP,
     WHERE,
     Arm,
     analysis_path,
     answer_token_rows,
+    chosen_runs,
     delta,
     gain,
+    interval,
     keep_frequent,
     majority_floor,
     output_basis,
@@ -61,6 +66,7 @@ from taskalign.analysis import (
     reported_gain,
     representations,
     require_checkpoints,
+    run_ids,
     scorable,
     scores,
     seed_deltas,
@@ -77,7 +83,9 @@ from taskalign.utils import load_json, save_json
 # 128 stays comfortably inside it.
 DIMS = (8, 32, 128)
 
-OUT_PATH = analysis_path(__file__)
+RUNS     = chosen_runs(__doc__)
+SEEDS    = RUNS.seeds
+OUT_PATH = analysis_path(__file__, RUNS)
 
 
 def answer_span(
@@ -93,16 +101,16 @@ def answer_span(
     not depend on how many of its directions are asked for, so the leading `m` columns are
     the same however they are obtained.
     """
-    trained = weights(arm, seed, model=MODEL)
+    trained = weights(arm, seed, RUNS.variant, model=MODEL)
     return output_basis(trained.output_weight, answer_rows, m), trained.output_layer
 
 
 if __name__ == "__main__":
-    require_checkpoints()
+    require_checkpoints(SEEDS, RUNS.variant)
 
     # The row order and the kept rows are the ones §5.1 probes, so its numbers are the
     # yardstick the full-space fit below is checked against.
-    _, signatures, _ = representations(ARMS[0], SEEDS[0])
+    _, signatures, _ = representations(ARMS[0], SEEDS[0], RUNS.variant)
     keep, _, labels = keep_frequent(signatures)
     rows, sub_labels, sub_train, n_classes = scorable(labels, split_mask(len(keep), splitter()))
 
@@ -118,7 +126,7 @@ if __name__ == "__main__":
         results[arm] = {}
         for seed in SEEDS:
             span, source = answer_span(arm, seed, answer_rows, max(DIMS))
-            features, _, _ = representations(arm, seed)
+            features, _, _ = representations(arm, seed, RUNS.variant)
             # Normalised once, exactly as §5.1 does, and not again after projecting: a
             # re-normalised residual would be rescaled to unit length however little of
             # the vector it holds, which is the very thing being measured.
@@ -166,21 +174,25 @@ if __name__ == "__main__":
         ))
 
     print("\ngain over baseline (proposal − baseline), against the random span of each width")
+    # Δ seed by seed, with its interval: what a reading of the signs or of the interval
+    # needs, filed without choosing between them (context.md §8, the opening).
+    deltas: dict[str, dict[str, Any]] = {}
     for m in DIMS:
         for side in ("in", "outside"):
             u, r = (gain(summary, f"{side}_{kind}_span_{m}") for kind in ("output", "random"))
             seeds = seed_deltas(results, m, side, SEEDS)
+            deltas.setdefault(str(m), {})[side] = interval(dict(zip(SEEDS, seeds, strict=True)))
             print(f"  m = {m:>3} {side:>7}  U {u:+5.1f}pt  random {r:+5.1f}pt"
                   f"   Δ {delta(summary, m, side):+5.2f}pt"
                   f"   seeds " + " ".join(f"{value:+5.2f}" for value in seeds))
-    reported = reported_gain()
+    reported = reported_gain(RUNS)
     against = (
         f"← §5.1 reports {reported:+.1f}pt" if reported is not None else "← compare with §5.1"
     )
     print(f"  full space:  {gain(summary, 'full'):+5.1f}pt   {against}")
 
     save_json({
-        "timestamp": TIMESTAMP,
+        "run_ids": run_ids(RUNS),
         "checkpoint": CHECKPOINT_NAME,
         "dims": list(DIMS),
         "answer_rows": len(answer_rows),
@@ -190,5 +202,6 @@ if __name__ == "__main__":
         "floor": majority_floor(sub_labels, sub_train),
         "runs": results,
         "means": summary,
+        "deltas": deltas,
     }, OUT_PATH)
     print(f"\nwritten: {OUT_PATH}")

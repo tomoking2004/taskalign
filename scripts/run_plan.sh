@@ -1,165 +1,193 @@
 #!/usr/bin/env bash
-# The measurements context.md §8 plans next, as one job that records itself.
+# The job context.md §8 opens with, as one job that records itself: §8.5's third step,
+# then the reported results trained and measured again at seeds 42–46.
 #
-#   bash scripts/run_plan.sh                 every stage, in the plan's order
-#   bash scripts/run_plan.sh check           only make sure the machine is ready
-#   bash scripts/run_plan.sh map strength    only the stages named
+#   bash scripts/run_plan.sh                    every stage: check, direction, retake
+#   bash scripts/run_plan.sh check              only make sure the machine is ready
+#   bash scripts/run_plan.sh --debug            a trial of every stage, in minutes
+#   bash scripts/run_plan.sh --debug direction  a trial of the stages named
 #
-#   check      the package, the dataset and the reported weights are where the code looks
-#   map        where the answer depends, by layer and position; chooses the site to align  (§8.5, step 1)
-#   strength   three runs at other alignment weights, and their dependence                  (§8.4)
-#   position   six runs aligned at the chosen site, and the outcome they fall in            (§8.5, step 2)
+#   check      the package, the dataset, the disk and the remote are where the job needs them
+#   direction  the baseline and the proposal, then the proposal and the ablation aligned inside
+#              the baseline's J(U_32), at seeds 42–46 (20 runs); the row of §8.5's table
+#   retake     the ablation at the same seeds (5 runs); §4.4, §5, §A.1–§A.4 and §A.6 measured
+#              again from the three arms' fifteen runs, into analyses/retake/
 #
-# Each stage ends by rebuilding the progress report from what analyses/ now holds, and
-# committing and pushing its results — so a stage that finished stays finished whatever
-# happens to the next, and pulling on another machine brings the results and the deck
-# together. The stages take roughly an hour, nine hours and eighteen hours on the machine
-# that trained the reported runs; only the first is an estimate.
+# The stages of the job before this one — the map, the strengths, and the second step's
+# positions — are gone from here. The first two finished (2026-11-25 and 26), and the
+# third is to be trained again after this job, with a baseline of its own (context.md
+# §8.5), so starting it here would compare it with the old one.
 #
-# It is safe to start again. A run that finished is not retrained; the trials and the
-# measurements run again from the weights, and write what they wrote before; and a stage
-# whose results and deck come out unchanged records nothing.
+# It runs from a git worktree checked out at the commit it starts from, and records into
+# the main working tree: a job of days must not take up code pushed while it runs, and
+# one report must not hold numbers from two versions of the code (CLAUDE.md). So the
+# code is the worktree's ($PYTHONPATH), and what the code reads and writes of the
+# checkout — snapshots/ and analyses/ — is the main tree's ($TASKALIGN_CHECKOUT). Start
+# the worktree's copy from the main tree's directory, detached, inside a systemd scope of
+# its own (README, "次の一手を走らせる"): the Remote Control service stops every process
+# in its cgroup when it stops, and the job must outlive it.
 #
-# Run it detached (tmux, or /ops:exec's detached form): the last stage outlives any
-# terminal. The log is logs/run-plan-<start>.log.
+# Each stage ends by committing the snapshots and analyses it produced to the main tree,
+# pulling the other machine's commits under them and pushing — so a stage that finished
+# stays finished whatever happens to the next, and pulling on the other machine brings
+# the results. Nothing rebuilds a deck: the slides are made after the results are read
+# (2026-12-04). The stages take about 58 and 14.5 hours of training on an RTX 5090.
+#
+# It is safe to start again from the same worktree. A run that finished is not trained
+# again; the measurements run again from the weights and write what they wrote before;
+# and a stage whose results come out unchanged records nothing.
+#
+# `--debug` trains `*_debug` runs at two seeds on splits cut to a smoke test, with
+# $TASKALIGN_DEBUG set so that every analysis reads those and writes under
+# analyses/debug/. It records nothing and pushes nothing, and may run from a worktree
+# whose code is not yet committed. Send what it leaves to the trash afterwards.
 
 set -euo pipefail
-cd "$(dirname "$0")/.."
 
-export PYTHONDONTWRITEBYTECODE=1
-export PYTHONUNBUFFERED=1  # so the log reads in the order things happened
-PY=${PYTHON:-python}
-DECK="presentations/20261127_進捗報告.pptx"
-MAP="analyses/probe-dependence-map.json"
+CODE=$(cd "$(dirname "$0")/.." && pwd)
+MAIN=$(dirname "$(git -C "$CODE" rev-parse --path-format=absolute --git-common-dir)")
+# Python puts the working directory first on its path when it reads a program from
+# stdin, ahead of $PYTHONPATH, so the job works from the code it runs.
+cd "$CODE"
 
-STAGES=(${@:-check map strength position})
+DEBUG=0
+if [[ ${1:-} == --debug ]]; then
+    DEBUG=1
+    shift
+fi
+STAGES=(${@:-check direction retake})
 for name in "${STAGES[@]}"; do
     case $name in
-        check|map|strength|position) ;;
-        *) echo "unknown stage: $name (check, map, strength, position)"; exit 2 ;;
+        check|direction|retake) ;;
+        *) echo "unknown stage: $name (check, direction, retake)"; exit 2 ;;
     esac
 done
 
-# A pull that stopped on a conflict leaves the branch mid-rebase, and a commit made on
-# top of that would be made in the wrong place. Someone has to finish or abort it first.
-if [[ -d .git/rebase-merge || -d .git/rebase-apply ]]; then
-    echo "a rebase is in progress here; finish it (or \`git rebase --abort\`) and start again"
-    exit 1
+export PYTHONDONTWRITEBYTECODE=1
+export PYTHONUNBUFFERED=1  # so the log reads in the order things happened
+export PYTHONPATH=$CODE
+export TASKALIGN_CHECKOUT=$MAIN
+if (( DEBUG )); then
+    export TASKALIGN_DEBUG=1
 fi
-
-mkdir -p logs
-LOG="logs/run-plan-$(date +%Y%m%d-%H%M%S).log"
-exec > >(tee -a "$LOG") 2>&1
+PY=${PYTHON:-python}
 
 say() { printf '\n━━ %s  %s\n' "$(date '+%m-%d %H:%M:%S')" "$*"; }
+run() { "$PY" "$CODE/scripts/$1" "${@:2}"; }
 
-# Rebuild the deck, then commit and push the paths given. A deck that fails to build
-# must not cost the results, so it is reported and left as it was.
+# Commit the paths given to the main tree, take the other machine's commits, and push.
+# A trial records nothing.
 record() {
     local message=$1; shift
-    "$PY" scripts/update_progress.py && git add -- "$DECK" \
-        || echo "⚠️  the deck was not rebuilt; recording the results without it"
-    git add -- "$@"
-    if git diff --cached --quiet; then
+    if (( DEBUG )); then
+        say "trial: nothing recorded"
+        return
+    fi
+    git -C "$MAIN" add -- "$@"
+    if git -C "$MAIN" diff --cached --quiet; then
         say "nothing new to record"
         return
     fi
-    git commit -m "$message"
+    git -C "$MAIN" commit -m "$message" -m "Code: $(git -C "$CODE" rev-parse HEAD)"
     # The other machine shares this branch: take its commits first, keeping whatever
     # this job has not staged out of the way.
-    git pull --rebase --autostash
-    git push
+    git -C "$MAIN" pull --rebase --autostash
+    git -C "$MAIN" push
     say "recorded and pushed: ${message%%$'\n'*}"
 }
 
-# Stage the finished snapshots of one variant. A run aligned at several positions saves
-# a stack of representations past what the remote accepts for one file (100MB); it stays
-# in runs/ and in the working tree, and everything else about the run is recorded.
-add_snapshots() {
+# The finished snapshots of one variant, as paths relative to the main tree.
+snapshots() {
     local dir
-    # shellcheck disable=SC2231
-    for dir in snapshots/*_${1}_*; do
-        [[ -f $dir/metrics/eval.json && $dir != *_debug ]] || continue
-        local stack=$dir/metrics/representations.pt
-        if [[ -f $stack && $(stat -c %s "$stack") -gt 95000000 ]]; then
-            git add -- "$dir" ":(exclude)$stack"
-        else
-            git add -- "$dir"
-        fi
+    for dir in "$MAIN"/snapshots/*_"$1"_*_seed*; do
+        [[ -f $dir/metrics/eval.json && $dir != *_debug ]] && echo "snapshots/${dir##*/}"
     done
-}
-
-# Prove the wiring in minutes, clear what that left behind, then train for real.
-train() {
-    local sweep=$1 pattern=$2 runs
-    runs=$("$PY" -c "from taskalign.config import cfg; print(cfg.runs_root)")
-    say "$sweep: trial"
-    "$PY" scripts/sweep.py "$sweep" --debug
-    rm -rf -- "$runs"/*_${pattern}_*_debug snapshots/*_${pattern}_*_debug
-    say "$sweep: training"
-    "$PY" scripts/sweep.py "$sweep"
+    return 0
 }
 
 stage_check() {
     say "check"
     "$PY" - <<'EOF'
-from taskalign.analysis import require_checkpoints
+import os
+import shutil
+from pathlib import Path
+
+import taskalign
 from taskalign.config import cfg
 
+code = Path(os.environ["PYTHONPATH"])
+if Path(taskalign.__file__).resolve().parent != code / "taskalign":
+    raise SystemExit(f"taskalign is imported from {taskalign.__file__}, not from {code}")
 for path in (cfg.gqa.train_questions, cfg.gqa.val_questions, cfg.gqa.testdev_questions,
-             cfg.gqa.images, cfg.snapshots_root):
+             cfg.gqa.images, cfg.snapshots_root, cfg.analyses_root):
     if not path.exists():
         raise SystemExit(f"not found: {path}")
-require_checkpoints()
-print(f"device {cfg.device} · dataset {cfg.gqa.root} · runs {cfg.runs_root}")
-print("the reported nine checkpoints are in place")
+cfg.runs_root.mkdir(parents=True, exist_ok=True)
+free = shutil.disk_usage(cfg.runs_root).free / 2**30
+# 25 runs, each keeping a checkpoint of about 6GB beside its records.
+if free < 200:
+    raise SystemExit(f"{free:.0f}GB free under {cfg.runs_root}; the job keeps about 150GB")
+print(f"code {code} · checkout {cfg.snapshots_root.parent}")
+print(f"device {cfg.device} · dataset {cfg.gqa.root} · runs {cfg.runs_root} ({free:.0f}GB free)")
 EOF
-    git fetch --quiet
+    git -C "$MAIN" fetch --quiet
     echo "the remote is reachable"
 }
 
-stage_map() {
-    say "map: trial over 8 prompts"
-    "$PY" scripts/probe_dependence_map.py reported --prompts 8
-    say "map: the nine reported runs"
-    "$PY" scripts/probe_dependence_map.py reported
-    say "map: the two runs aligned at layers 8 and 24"
-    "$PY" scripts/probe_dependence_map.py layer \
-        || echo "⚠️  the layer runs were not measured (see above); the plan goes on without them"
-    record "chore: add the map of where the answer depends
+stage_direction() {
+    say "direction: training"
+    run sweep.py direction
+    say "direction: dependence, and the row of the table"
+    run probe_direction.py
+    run summarize_direction.py
+    # shellcheck disable=SC2046
+    record "chore: add the runs aligned inside the answer directions
 
-context.md §8.5's first step: the relative sensitivity of §A.4 at every
-block's output and every prompt position, for the nine reported runs,
-and the site the second step aligns, chosen from the baseline's map by
-the rule fixed beforehand." "$MAP"
+context.md §8.5's third step: the baseline and the proposal, and the
+proposal and the ablation aligned inside the subspace J(U_32) pulled
+back from their seed's baseline, at seeds 42-46; how hard each run's
+answer leans on layer 16, and the row of the step's table." \
+        analyses/probe-direction.json analyses/summarize-direction.json \
+        $(snapshots retake) $(snapshots direction)
 }
 
-stage_strength() {
-    train strength 'lambda*'
-    say "strength: dependence at each weight"
-    "$PY" scripts/probe_dependence_map.py strength
-    "$PY" scripts/summarize_sweep.py
-    add_snapshots 'lambda*'
-    record "chore: add the runs at other alignment weights
+stage_retake() {
+    say "retake: training"
+    run sweep.py retake
+    # In the order the analyses read one another: the pull-back checks the signature
+    # probe's full-space gain, and the drift's rereading reads the drift's samples.
+    for script in summarize_runs probe_signature probe_operators stratify_by_frequency \
+                  probe_bypass probe_bypass_pullback probe_dependence probe_drift \
+                  normalize_drift; do
+        say "retake: $script"
+        run "$script.py" retake
+    done
+    # shellcheck disable=SC2046
+    record "chore: add the reported results retaken at five seeds
 
-context.md §8.4: the signature-labelled arm at weights 0.03, 0.3 and
-1.0, seed 42, with what each representation carries, what the answers
-score and how hard they lean on the aligned site." "$MAP" analyses/summarize-sweep.json
+context.md §8: the three arms at seeds 42-46 from one job, and §4.4,
+§5, §A.1-§A.4 and §A.6 measured again from them." \
+        analyses/retake $(snapshots retake)
 }
 
-stage_position() {
-    train position relocated
-    say "position: dependence at the new site"
-    "$PY" scripts/probe_dependence_map.py position
-    "$PY" scripts/summarize_relocation.py
-    add_snapshots relocated
-    record "chore: add the runs aligned at the site the map chose
+if [[ $CODE == "$MAIN" && " ${STAGES[*]} " != " check " ]]; then
+    echo "run this from a worktree of the commit to run, not from the main tree (README, 次の一手を走らせる)"
+    exit 1
+fi
+# Only the job's own code has to be clean: the main tree, where `check` may run, holds
+# files kept out of git on purpose.
+if (( ! DEBUG )) && [[ $CODE != "$MAIN" && -n $(git -C "$CODE" status --porcelain) ]]; then
+    echo "the worktree has changes that are not committed; the job runs a commit as it is"
+    exit 1
+fi
+# A pull that stopped on a conflict leaves the branch mid-rebase, and a commit made on
+# top of that would be made in the wrong place. Someone has to finish or abort it first.
+if [[ -d $MAIN/.git/rebase-merge || -d $MAIN/.git/rebase-apply ]]; then
+    echo "a rebase is in progress in $MAIN; finish it (or \`git rebase --abort\`) and start again"
+    exit 1
+fi
 
-context.md §8.5's second step: both aligned arms at the three reported
-seeds, aligned where the baseline's answer depends most, with the
-outcome of the step's table they fall in." "$MAP" analyses/summarize-relocation.json
-}
-
+say "code $(git -C "$CODE" rev-parse --short HEAD) from $CODE · records into $MAIN$( (( DEBUG )) && echo ' · trial')"
 for name in "${STAGES[@]}"; do
     "stage_$name"
 done

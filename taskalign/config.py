@@ -15,7 +15,10 @@ __all__ = ["cfg"]
 # This checkout holds what travels: the code, the documents, and the snapshots and
 # analyses they cite. Finding those relative to the package means a clone reads its own
 # results wherever it sits, and no script has to rediscover where the repository is.
-_REPO_ROOT = Path(__file__).resolve().parent.parent
+# A job that runs for days runs a git worktree pinned to the commit it started from, so
+# that a push mid-run cannot reach it, and records into the main working tree all the
+# same: $TASKALIGN_CHECKOUT names that tree (`scripts/run_plan.sh` sets it).
+_REPO_ROOT = Path(os.environ.get("TASKALIGN_CHECKOUT") or Path(__file__).resolve().parent.parent)
 
 # The working area holds what must not travel: the dataset, and the run directories with
 # their weights — tens of gigabytes. It is a fixed place under the home directory, not
@@ -70,6 +73,16 @@ class Config:
     def device(self) -> str:
         """`cuda` where a GPU is visible, `cpu` otherwise."""
         return "cuda" if torch.cuda.is_available() else "cpu"
+
+    @property
+    def debug(self) -> bool:
+        """Whether this process reads and writes smoke tests only ($TASKALIGN_DEBUG=1).
+
+        A trial of a job trains `*_debug` runs, and its analyses have to read those and
+        nothing else, and file what they measure where no result is kept. One switch for
+        the whole process tree is what keeps every reader of the trial on the same side.
+        """
+        return os.environ.get("TASKALIGN_DEBUG") == "1"
 
     @property
     def num_workers(self) -> int:

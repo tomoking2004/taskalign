@@ -10,6 +10,14 @@ batch of their own; it alone reads all five. The two batches are told apart by s
 a seed fixes the initialisation and the batch order, not the day the run happened — so
 every reader below finds a run's batch from its seed unless it is told otherwise.
 
+A third set retakes the first two (context.md §8, the opening): the three arms at all five
+seeds, trained by one job in one version of the code and filed under the variant
+`retake`. The analyses behind §4.4, §5 and §A.1–§A.4 and §A.6 read whichever set they
+are told to (`RunSet`), and file what they measure under its name, so a retake never
+writes over the files the presented numbers rest on. The same job trains §8.5's third
+step beside it — the proposal and the ablation aligned inside a fixed answer subspace,
+under the variant `direction` — which is compared with the retake's baseline and proposal.
+
 The readers below are the only door onto a run's files. Going through them keeps the
 layout of a snapshot in one place, and lets the check that the runs line up row for row
 happen on every read instead of being remembered by each caller.
@@ -17,12 +25,13 @@ happen on every read instead of being remembered by each caller.
 
 from __future__ import annotations
 
+import argparse
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 import torch
 
@@ -36,20 +45,32 @@ __all__ = [
     "ADDED_TIMESTAMP",
     "ARMS",
     "CHECKPOINT_NAME",
+    "DIRECTION",
+    "DIRECTION_ARMS",
     "LAYER_VARIANTS",
     "MODEL",
     "RELOCATED",
     "RELOCATED_ARMS",
+    "REPORTED_RUNS",
+    "RETAKE",
+    "RETAKE_RUNS",
+    "RETAKE_SEEDS",
+    "ROBUSTNESS_RUNS",
     "ROBUSTNESS_SEEDS",
     "SEEDS",
     "STRENGTH_VARIANTS",
     "SWEEP_SEEDS",
     "TIMESTAMP",
+    "TRIAL_SEEDS",
     "Arm",
+    "RunSet",
     "Weights",
+    "active_seeds",
+    "align_subspace",
     "analysis_path",
     "batch_of",
     "checkpoint_path",
+    "chosen_runs",
     "constrained_layer",
     "constrained_positions",
     "eval_report",
@@ -60,6 +81,7 @@ __all__ = [
     "require_checkpoints",
     "run_config",
     "run_id",
+    "run_ids",
     "trained_model",
     "training_batches",
     "training_duration",
@@ -96,16 +118,70 @@ SWEEP_SEEDS       = (42,)
 RELOCATED         = "relocated"
 RELOCATED_ARMS: tuple[Arm, ...] = ("proposal", "ablation")
 
+# The job context.md §8 opens with: the retake of the reported arms at five seeds, and
+# §8.5's third step, whose two arms align inside the answer subspace their seed's retake
+# baseline pulls back (`taskalign.analysis.jacobian.answer_subspace`).
+RETAKE            = "retake"
+RETAKE_SEEDS      = (42, 43, 44, 45, 46)
+DIRECTION         = "direction"
+DIRECTION_ARMS: tuple[Arm, ...] = ("proposal", "ablation")
+# A trial of that job (`cfg.debug`) trains, and reads, this many of its seeds: the fewest
+# a paired difference can be taken over (`active_seeds`).
+TRIAL_SEEDS       = 2
+
+
+class RunSet(NamedTuple):
+    """Runs read together as one experiment: every arm at each of `seeds`, under `variant`.
+
+    `name` says which experiment it is, and where its analyses are filed
+    (`analysis_path`): the reported one keeps the files the document cites, and any
+    other gets a folder of its own beside them.
+    """
+
+    name: str
+    variant: str
+    seeds: tuple[int, ...]
+
+
+# The reported experiment as §5 reads it, as §A.6 reads it (with §8.1's two seeds), and
+# its retake, which reads all five from one job.
+REPORTED_RUNS   = RunSet("reported", "", SEEDS)
+ROBUSTNESS_RUNS = RunSet("reported", "", ROBUSTNESS_SEEDS)
+RETAKE_RUNS     = RunSet(RETAKE, RETAKE, RETAKE_SEEDS)
+
+
+def active_seeds(seeds: tuple[int, ...]) -> tuple[int, ...]:
+    """The seeds of `seeds` this process trains or reads: all, or a trial's first few."""
+    return seeds[:TRIAL_SEEDS] if cfg.debug else seeds
+
+
+def chosen_runs(description: str | None, reported: RunSet = REPORTED_RUNS) -> RunSet:
+    """The run set an analysis was asked to read: `reported` unless `retake` is named.
+
+    `reported` is the set the analysis reads in the document — §5's three seeds, or the
+    five of §A.6 — and is the default so that running a script bare reproduces the
+    numbers the document cites. A trial (`cfg.debug`) reads the seeds it trained.
+    """
+    parser = argparse.ArgumentParser(description=(description or "").split("\n\n")[0])
+    parser.add_argument(
+        "runs", nargs="?", choices=(reported.name, RETAKE), default=reported.name,
+        help="which runs to read (default: the reported ones)",
+    )
+    runs = reported if parser.parse_args().runs == reported.name else RETAKE_RUNS
+    return runs._replace(seeds=active_seeds(runs.seeds))
+
 
 def run_id(arm: Arm, seed: int, variant: str = "", timestamp: str | None = None) -> str:
     """The directory name one run left behind.
 
-    `variant` names a configuration other than the reported one — a sweep's alignment
-    weight or layer — and is empty for the runs the study reports. `timestamp` says
-    which experiment: a sweep is filed under its own, and its runs are still comparable
-    to the reported ones because a seed fixes the initialisation and the batch order,
-    not the day the run happened. Left out, it is the batch that trained the seed
-    (`batch_of`).
+    `variant` names runs other than the reported ones — a sweep's alignment weight or
+    layer, or the retake of the reported configuration — and is empty for the runs the
+    study reports. `timestamp` says which experiment: a sweep is filed under its own,
+    and its runs are still comparable to the reported ones because a seed fixes the
+    initialisation and the batch order, not the day the run happened. Left out, it is
+    the batch that trained the seed
+    (`batch_of`) — or, for a variant, the one run of it that finished
+    (`finished_timestamp`). A trial (`cfg.debug`) reads the `*_debug` runs instead.
 
     Composed here rather than shared with `training.run`, which spells the same name for
     the directory it is about to write. The two look like one convention duplicated, but
@@ -115,8 +191,27 @@ def run_id(arm: Arm, seed: int, variant: str = "", timestamp: str | None = None)
     shared builder would also have to live in the machinery, and the machinery names no
     experiment, while `arm`, `seed` and `variant` are the experiment's own vocabulary.
     """
-    timestamp = timestamp or batch_of(seed)
-    return "_".join(part for part in (timestamp, variant, arm, f"seed{seed}") if part)
+    if timestamp is None:
+        timestamp = _finished(variant, arm, seed) if variant else batch_of(seed)
+    parts = (timestamp, variant, arm, f"seed{seed}", "debug" if cfg.debug else "")
+    return "_".join(part for part in parts if part)
+
+
+def run_ids(runs: RunSet) -> dict[str, str]:
+    """Every run of a set, `arm/seed` to the directory it is read from.
+
+    Filed with each analysis of the set, so a result names the runs it came from — which
+    one timestamp cannot do for a set whose arms were trained by different stages.
+    """
+    return {
+        f"{arm}/{seed}": run_id(arm, seed, runs.variant) for arm in ARMS for seed in runs.seeds
+    }
+
+
+def _finished(variant: str, arm: Arm, seed: int) -> str:
+    if (stamp := finished_timestamp(variant, arm, seed)) is None:
+        raise SystemExit(f"{variant} {arm} seed {seed} has not finished training.")
+    return stamp
 
 
 def batch_of(seed: int) -> str:
@@ -148,7 +243,7 @@ def finished_timestamp(variant: str, arm: Arm, seed: int) -> str | None:
     is not a run. Two finished runs of one variant are refused, since nothing says which
     of them a number should come from.
     """
-    suffix = f"_{variant}_{arm}_seed{seed}"
+    suffix = f"_{variant}_{arm}_seed{seed}" + ("_debug" if cfg.debug else "")
     finished = sorted(
         path.name.removesuffix(suffix)
         for path in cfg.snapshots_root.glob(f"*{suffix}")
@@ -255,6 +350,20 @@ def eval_report(
     return load_json(_snapshot(arm, seed, variant, timestamp) / "metrics" / "eval.json")
 
 
+def align_subspace(
+    arm: Arm, seed: int, variant: str = "", timestamp: str | None = None
+) -> torch.Tensor:
+    """The fixed `(H, m)` basis a run aligned inside, as the run saved it.
+
+    Only a run of context.md §8.5's third step has one: the subspace its seed's baseline
+    pulled back, which the run was handed before it trained and kept beside its results.
+    """
+    path = _snapshot(arm, seed, variant, timestamp) / "metrics" / "subspace.pt"
+    if not path.exists():
+        raise SystemExit(f"{run_id(arm, seed, variant, timestamp)} aligned no fixed subspace.")
+    return torch.load(path, weights_only=False)["basis"]
+
+
 def run_config(
     arm: Arm, seed: int, variant: str = "", timestamp: str | None = None
 ) -> dict[str, Any]:
@@ -349,23 +458,26 @@ def checkpoint_path(
 
 
 def require_checkpoints(
-    seeds: Sequence[int] = SEEDS, variant: str = "", timestamp: str | None = None
+    seeds: Sequence[int] = SEEDS,
+    variant: str = "",
+    timestamp: str | None = None,
+    arms: Sequence[Arm] = ARMS,
 ) -> None:
     """Fail before the first measurement rather than after the last one.
 
     Every run is needed for the comparison to mean anything, and what follows a missing
     checkpoint takes long enough that finding out at the end would cost the whole pass.
-    `seeds` are the ones about to be measured, every arm of each.
+    `seeds` are the ones about to be measured, each of `arms` at every one.
     """
     missing = [
         checkpoint_path(arm, seed, variant, timestamp)
-        for arm in ARMS
+        for arm in arms
         for seed in seeds
         if not checkpoint_path(arm, seed, variant, timestamp).exists()
     ]
     if missing:
         raise SystemExit(
-            f"{len(missing)} of {len(ARMS) * len(seeds)} checkpoints are missing:\n"
+            f"{len(missing)} of {len(arms) * len(seeds)} checkpoints are missing:\n"
             + "\n".join(f"  {path}" for path in missing)
             + "\n\nThese are excluded from the snapshots by design, so they exist only on "
               "the machine that ran the training. Nothing here can be measured without them."
@@ -489,10 +601,15 @@ def _recorded_model(blob: dict[str, Any]) -> str | None:
     return recorded if isinstance(recorded, str) else None
 
 
-def analysis_path(script: str) -> Path:
+def analysis_path(script: str, runs: RunSet = REPORTED_RUNS) -> Path:
     """Where an analysis files its measurements: `analyses/`, under its own name.
 
     Derived from the script rather than spelled out in it, so one analysis can only ever
-    produce the one file that carries its name.
+    produce the one file that carries its name. A run set other than the reported one
+    files under a folder of its name, and a trial (`cfg.debug`) under `debug/`, so
+    neither can write over a file the document cites.
     """
-    return cfg.analyses_root / f"{Path(script).stem.replace('_', '-')}.json"
+    folder = cfg.analyses_root / "debug" if cfg.debug else cfg.analyses_root
+    if runs.name != REPORTED_RUNS.name:
+        folder /= runs.name
+    return folder / f"{Path(script).stem.replace('_', '-')}.json"

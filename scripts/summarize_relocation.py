@@ -25,6 +25,7 @@ from typing import Any
 
 from taskalign.analysis import (
     DIMS,
+    OUTCOMES,
     PRIMARY_DIM,
     RELOCATED,
     RELOCATED_ARMS,
@@ -34,6 +35,7 @@ from taskalign.analysis import (
     constrained_positions,
     eval_report,
     finished_timestamp,
+    outcome,
     paired_difference,
     reported_accuracy,
     site_sensitivity,
@@ -43,37 +45,6 @@ from taskalign.utils import load_json, save_json
 
 MAP_PATH = analysis_path("probe_dependence_map.py")
 OUT_PATH = analysis_path(__file__)
-
-# The rows of context.md §8.5's second-step table, in its order.
-ROWS = (
-    "falls_by_labels",
-    "falls_not_by_labels",
-    "kept_accuracy_up",
-    "kept_accuracy_down",
-    "kept_accuracy_undecided",
-)
-
-
-def falls(d: PairedDifference) -> bool:
-    """The interval excludes zero and the difference is negative."""
-    return d["excludes_zero"] and d["mean"] < 0
-
-
-def rises(d: PairedDifference) -> bool:
-    """The interval excludes zero and the difference is positive."""
-    return d["excludes_zero"] and d["mean"] > 0
-
-
-def row(sensitivity: dict[str, PairedDifference], accuracy: dict[str, PairedDifference]) -> str:
-    """Which row of the table the four differences fall in."""
-    if falls(sensitivity["proposal_minus_baseline"]):
-        by_labels = falls(sensitivity["proposal_minus_ablation"])
-        return "falls_by_labels" if by_labels else "falls_not_by_labels"
-    if all(rises(d) for d in accuracy.values()):
-        return "kept_accuracy_up"
-    if falls(accuracy["proposal_minus_baseline"]):
-        return "kept_accuracy_down"
-    return "kept_accuracy_undecided"
 
 
 def compared(by_arm: dict[str, dict[int, float]]) -> dict[str, Any]:
@@ -149,7 +120,7 @@ if __name__ == "__main__":
 
     differences = ("proposal_minus_baseline", "proposal_minus_ablation")
     at_primary = sensitivity[str(PRIMARY_DIM)]
-    outcome = row(
+    found = outcome(
         {name: at_primary[name] for name in differences},
         {name: accuracy[name] for name in differences},
     )
@@ -175,7 +146,7 @@ if __name__ == "__main__":
         print(f"{name:>26}  {bracket(accuracy[name], 'pt')}")
     print("\nseparation d at the aligned site: "
           + ", ".join(f"{arm} {separations[arm]['mean']:.2f}" for arm in RELOCATED_ARMS))
-    print(f"\n* interval excludes 0.\nrow {ROWS.index(outcome) + 1} of §8.5's table: {outcome}")
+    print(f"\n* interval excludes 0.\nrow {OUTCOMES.index(found) + 1} of §8.5's table: {found}")
 
     save_json({
         "layer": layer,
@@ -186,7 +157,7 @@ if __name__ == "__main__":
         "sensitivity": sensitivity,
         "accuracy": accuracy,
         "separation_d": separations,
-        "row": ROWS.index(outcome) + 1,
-        "outcome": outcome,
+        "row": OUTCOMES.index(found) + 1,
+        "outcome": found,
     }, OUT_PATH)
     print(f"\nwritten: {OUT_PATH}")

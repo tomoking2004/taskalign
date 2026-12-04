@@ -26,7 +26,7 @@ import torch
 from transformers import AutoTokenizer
 
 from ..utils import load_json
-from .experiment import analysis_path
+from .experiment import REPORTED_RUNS, RunSet, analysis_path
 from .probing import probe_accuracy
 
 __all__ = [
@@ -180,8 +180,9 @@ def seed_deltas(
     """The same statistic before the seeds are averaged.
 
     Their mean is `delta`, which is all the mean can say. What it cannot say is whether the
-    three runs agree about the sign — and a Δ whose seeds disagree is a Δ the experiment
-    has not established the direction of.
+    runs agree about the sign — and a Δ whose seeds disagree is a Δ the experiment has
+    not established the direction of. How many of five seeds have to agree is the
+    document's to decide (context.md §8, the opening); this only lists them.
     """
     def place(arm: str, seed: int, kind: str) -> float:
         return runs[arm][str(seed)]["by_dim"][str(m)][f"{side}_{kind}_span"]
@@ -220,8 +221,8 @@ def summarize_places(
     }
 
 
-def reported_gain() -> float | None:
-    """The full-space gain §5.1 reports, read from the file that measured it.
+def reported_gain(runs: RunSet = REPORTED_RUNS) -> float | None:
+    """The full-space gain §5.1 reports for a run set, read from the file that measured it.
 
     Both stages fit the whole vector alongside their projections, and that fit has to
     reproduce this number — a mismatch means the checkpoint and the saved representations
@@ -229,7 +230,7 @@ def reported_gain() -> float | None:
     from, so it comes from `probe_signature.py`'s own output. That analysis may not have
     been run, in which case the pointer to the section stands on its own.
     """
-    path = analysis_path("probe_signature.py")
+    path = analysis_path("probe_signature.py", runs)
     if not path.exists():
         return None
     split = load_json(path)["splits"]["random"]

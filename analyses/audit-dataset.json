@@ -250,6 +250,27 @@
             ]
         }
     },
+    "answer_vocabularies": {
+        "width": 32,
+        "testdev": {
+            "answers": 722,
+            "rows": 1085
+        },
+        "train": {
+            "answers": 1833,
+            "rows": 2276,
+            "report_answers_absent": 1,
+            "principal_cosine_mean": 0.7731980176054096,
+            "principal_cosine_min": 0.016583175484267465
+        },
+        "val": {
+            "answers": 1469,
+            "rows": 1985,
+            "report_answers_absent": 41,
+            "principal_cosine_mean": 0.8001753705028893,
+            "principal_cosine_min": 0.05107081591204916
+        }
+    },
     "operator_names_in_questions": {
         "split": "testdev",
         "operators": 118,

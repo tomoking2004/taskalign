@@ -23,7 +23,7 @@ from ..data import build_gqa_dataloader
 from ..models import Size, build_smolvlm
 from ..utils import make_run_id
 from .logit_scale import INIT_SCALE
-from .trainer import Arm, Trainer
+from .trainer import Arm, Subspace, Trainer
 
 __all__ = ["Settings", "run_training"]
 
@@ -35,6 +35,8 @@ class Settings:
     `debug` is not a setting of the experiment but a way to prove the wiring before
     committing hours to it: it shrinks every split so a run finishes in minutes, and
     marks the run directory so a smoke test can never be mistaken for a measurement.
+    It keeps enough of the report set for the analyses to read a trial run as they will
+    read the real one — the probes want a dozen signatures with ten questions apiece.
     """
 
     model_size: Size = "500M"
@@ -43,6 +45,10 @@ class Settings:
     # prompt token, where the reported experiment aligns.
     positions: tuple[int, ...] = (-1,)
     align_weight: float = 0.1
+    # The width of the fixed subspace the alignment is confined to (context.md §8.5,
+    # third step). `None` aligns the whole vector, as the reported experiment does; a
+    # width asks `run_training` for a basis of that width.
+    align_subspace: int | None = None
     epochs: int = 1
     batch_size: int = 32
     learning_rate: float = 1e-5
@@ -57,12 +63,18 @@ class Settings:
     def as_debug(self) -> Settings:
         """The same settings cut down to a smoke test."""
         return replace(
-            self, debug=True, batch_size=8, train_limit=64, val_limit=64, testdev_limit=64
+            self, debug=True, batch_size=8, train_limit=64, val_limit=64, testdev_limit=1024
         )
 
 
 def run_training(
-    arm: Arm, seed: int, settings: Settings, *, timestamp: str, variant: str = ""
+    arm: Arm,
+    seed: int,
+    settings: Settings,
+    *,
+    timestamp: str,
+    variant: str = "",
+    subspace: Subspace | None = None,
 ) -> None:
     """Train one arm at one seed, and leave a run directory and a snapshot behind.
 
@@ -72,7 +84,17 @@ def run_training(
     Built this way, runs sharing a seed see exactly the same data in exactly the same
     order whatever else differs, so a difference between them is a difference of setting
     rather than of draw — and that holds across experiments, not only within one.
+
+    `subspace` is the basis the settings' `align_subspace` asks for. It is handed in
+    rather than built here, because it comes from another run's weights, and which run
+    that is belongs to the experiment, not to the machinery.
     """
+    width = None if subspace is None else subspace.basis.size(1)
+    if width != settings.align_subspace:
+        raise ValueError(
+            f"The settings align inside a subspace of width {settings.align_subspace}, "
+            f"and the basis handed in is {width} wide."
+        )
     name = f"{variant}_{arm}_seed{seed}" if variant else f"{arm}_seed{seed}"
     run_id = make_run_id(name, debug=settings.debug, ts=timestamp)
 
@@ -84,6 +106,7 @@ def run_training(
         arm=arm,
         align_weight=settings.align_weight,
         init_scale=INIT_SCALE,
+        align_subspace=subspace,
         num_epochs=settings.epochs,
         batch_size=settings.batch_size,
         learning_rate=settings.learning_rate,
@@ -144,6 +167,7 @@ def run_training(
         "positions": vlm.positions,
         "attn_implementation": vlm.attn_implementation,
         "samples_per_signature": settings.samples_per_signature,
+        "align_subspace": None if subspace is None else subspace.describe(),
         "limits": {
             "train": settings.train_limit,
             "val": settings.val_limit,

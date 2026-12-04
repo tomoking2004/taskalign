@@ -18,6 +18,8 @@ __all__ = [
     "CONFIDENCE",
     "PairedDifference",
     "Summary",
+    "arm_differences",
+    "interval",
     "paired_difference",
     "summarize",
     "t_critical",
@@ -165,3 +167,30 @@ def paired_difference(
         "excludes_zero": low > 0 or high < 0,
         "per_seed": {str(seed): left[seed] - right[seed] for seed in seeds},
     }
+
+
+def arm_differences(by_arm: dict[str, dict[int, float]]) -> dict[str, PairedDifference]:
+    """The differences the document reads between arms, in the direction it reads them.
+
+    Every arm against the first (the baseline), then the second against the third (the
+    two aligned arms against each other), keyed `<left>_minus_<right>`. Filed in that
+    direction because a difference filed under the opposite sign has to be negated by
+    whoever quotes it, which is a step at which a sign gets lost.
+    """
+    reference, *others = by_arm
+    pairs = [(arm, reference) for arm in others]
+    if len(others) >= 2:
+        pairs.append((others[0], others[1]))
+    return {
+        f"{left}_minus_{right}": paired_difference(by_arm[left], by_arm[right])
+        for left, right in pairs
+    }
+
+
+def interval(by_seed: dict[int, float], confidence: float = CONFIDENCE) -> PairedDifference:
+    """A quantity that is already a difference within each seed, with its interval.
+
+    A gain, a Δ or a change is formed seed by seed before anything is averaged, so its
+    interval is the paired one with nothing on the other side.
+    """
+    return paired_difference(by_seed, dict.fromkeys(by_seed, 0.0), confidence)

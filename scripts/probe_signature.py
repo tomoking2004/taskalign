@@ -18,6 +18,9 @@ carrying the procedure in a form the surface does not hand it for free.
 
 The arms are probed through the same splits with the same settings, so the only difference
 between their numbers is the representation itself.
+
+Reads the reported runs, or with `retake` the runs that retake them at five seeds
+(context.md §8), and files the latter under `analyses/retake/`.
 """
 
 from __future__ import annotations
@@ -31,9 +34,9 @@ from taskalign.analysis import (
     ARMS,
     FORMAT_FEATURES,
     MIN_COUNT,
-    SEEDS,
-    TIMESTAMP,
     analysis_path,
+    arm_differences,
+    chosen_runs,
     classify,
     format_matrix,
     keep_frequent,
@@ -42,6 +45,7 @@ from taskalign.analysis import (
     probe_accuracy,
     representations,
     residualize,
+    run_ids,
     scorable,
     split_mask,
     splitter,
@@ -52,11 +56,13 @@ from taskalign.config import cfg
 from taskalign.utils import load_json, save_json
 
 PREFIX_LEN = 4
-OUT_PATH   = analysis_path(__file__)
+RUNS       = chosen_runs(__doc__)
+SEEDS      = RUNS.seeds
+OUT_PATH   = analysis_path(__file__, RUNS)
 
 
 if __name__ == "__main__":
-    _, signatures, question_ids = representations(ARMS[0], SEEDS[0])
+    _, signatures, question_ids = representations(ARMS[0], SEEDS[0], RUNS.variant)
     testdev = load_json(cfg.gqa.testdev_questions)
 
     keep, classes, labels = keep_frequent(signatures)
@@ -119,7 +125,7 @@ if __name__ == "__main__":
         for arm in ARMS:
             accuracies, residual = [], []
             for seed in SEEDS:
-                features, _, _ = representations(arm, seed)
+                features, _, _ = representations(arm, seed, RUNS.variant)
                 # Unit-norm rows: the alignment loss and the stability metrics both act on
                 # direction alone, so the probe is asked the same question they are.
                 x = F.normalize(features[keep][rows].float(), dim=-1)
@@ -140,6 +146,18 @@ if __name__ == "__main__":
             spread = max(accuracies) - min(accuracies)
             print(f"{arm:>22}  {entry[arm]['mean']:6.1%}  (seed spread {spread:.1%})"
                   f"   │ residualised {entry[arm]['residualized_mean']:6.1%}")
+        # The gains, seed-paired with their intervals, on the full and residualised
+        # vectors alike — in percentage points, as the document quotes them.
+        for kind, key in (("differences", "per_seed"),
+                          ("residualized_differences", "residualized_per_seed")):
+            entry[kind] = arm_differences({
+                arm: {int(seed): 100 * value for seed, value in entry[arm][key].items()}
+                for arm in ARMS
+            })
+        gain = entry["differences"]["proposal_minus_baseline"]
+        print(f"{'proposal − baseline':>22}  {gain['mean']:+5.1f}pt"
+              f" [{gain['ci_low']:+5.1f}, {gain['ci_high']:+5.1f}]   seeds "
+              + " ".join(f"{v:+5.1f}" for v in gain["per_seed"].values()))
         print()
         results[name] = entry
 
@@ -165,13 +183,13 @@ if __name__ == "__main__":
     for arm in ARMS:
         on_correct, on_wrong, gaps, top_right, top_wrong = [], [], [], [], []
         for seed in SEEDS:
-            answered = predictions(arm, seed)
+            answered = predictions(arm, seed, RUNS.variant)
             correct = torch.tensor([answered[qid] == gold[qid] for qid in question_ids])
             top_right.append(is_top[correct].float().mean().item())
             top_wrong.append(is_top[~correct].float().mean().item())
 
             right = correct[kept]
-            features, _, _ = representations(arm, seed)
+            features, _, _ = representations(arm, seed, RUNS.variant)
             x = F.normalize(features[keep].float(), dim=-1)
             hit = classify(x, labels, by_row, len(classes)) == labels
             on_correct.append(hit[~by_row & right].float().mean().item())
@@ -192,7 +210,7 @@ if __name__ == "__main__":
               f"   wrong {top_share[arm]['on_wrong']:5.1%}")
 
     save_json({
-        "timestamp": TIMESTAMP,
+        "run_ids": run_ids(RUNS),
         "min_count": MIN_COUNT,
         "prefix_len": PREFIX_LEN,
         # Both, because the cap bites for one form and not the other: `columns` is what

@@ -31,6 +31,12 @@ prompts without showing that 64 was enough. Both quantities are reported at pref
 same prompt set, so a reader can see whether they had settled — the sensitivity by its
 running mean, and the second stage's own subspace by the cosine between the prefix's mean
 direction and the full one.
+
+The measurement itself (`sensitivities`) lives in `taskalign.analysis.jacobian`, because
+§8.5's third step reads its own runs by it.
+
+Reads the reported runs, or with `retake` the runs that retake them at five seeds
+(context.md §8), and files the latter under `analyses/retake/`.
 """
 
 from __future__ import annotations
@@ -46,19 +52,21 @@ from taskalign.analysis import (
     ARMS,
     CHECKPOINT_NAME,
     MODEL,
-    SEEDS,
-    TIMESTAMP,
     analysis_path,
     answer_token_rows,
+    chosen_runs,
+    interval,
     jacobian_batches,
     load_for_jacobian,
     output_basis,
+    paired_difference,
     require_checkpoints,
+    run_ids,
+    sensitivities,
     site,
-    vjp_at_site,
 )
 from taskalign.config import cfg
-from taskalign.models import SmolVLM, build_smolvlm
+from taskalign.models import build_smolvlm
 from taskalign.utils import load_json, save_json
 
 # The widths the first two stages swept, so dependence is read on the same axis as where
@@ -73,33 +81,9 @@ BATCH   = 8
 # Prefixes the running values are reported at, to show whether PROMPTS was enough.
 PREFIXES = (8, 16, 32, 48, 64)
 
-OUT_PATH = analysis_path(__file__)
-
-
-def sensitivities(
-    vlm: SmolVLM, batches: list[dict[str, Any]], directions: torch.Tensor
-) -> tuple[torch.Tensor, dict[int, torch.Tensor]]:
-    """Per-prompt relative sensitivities `(P, m)`, and the mean pulled direction at each prefix.
-
-    The second return is the second stage's own quantity accumulated prompt by prompt and kept
-    at every prefix in `PREFIXES`, so its convergence can be read from the same backward passes
-    rather than assumed.
-    """
-    per_prompt: list[torch.Tensor] = []
-    running: dict[int, torch.Tensor] = {}
-    total = torch.zeros_like(directions)
-    seen = 0
-    for batch in batches:
-        grads, site_norm, readout_norm = vjp_at_site(vlm, batch, directions)
-        # grads is (B, m, H); scale each prompt's row by its own two lengths.
-        scale = (site_norm / readout_norm).unsqueeze(1)
-        per_prompt.append(grads.norm(dim=-1) * scale)
-        for row in range(grads.size(0)):
-            total += grads[row].T
-            seen += 1
-            if seen in PREFIXES:
-                running[seen] = (total / seen).clone()
-    return torch.cat(per_prompt), running
+RUNS     = chosen_runs(__doc__)
+SEEDS    = RUNS.seeds
+OUT_PATH = analysis_path(__file__, RUNS)
 
 
 def settled(running: dict[int, torch.Tensor]) -> list[float]:
@@ -112,8 +96,8 @@ def settled(running: dict[int, torch.Tensor]) -> list[float]:
 
 
 if __name__ == "__main__":
-    require_checkpoints()
-    layer, hidden_width = site()
+    require_checkpoints(SEEDS, RUNS.variant)
+    layer, hidden_width = site(SEEDS, RUNS.variant)
 
     testdev = load_json(cfg.gqa.testdev_questions)
     answer_rows = answer_token_rows({entry["answer"] for entry in testdev.values()}, MODEL)
@@ -129,9 +113,9 @@ if __name__ == "__main__":
     for arm in ARMS:
         results[arm] = {}
         for seed in SEEDS:
-            vlm, weight, source = load_for_jacobian(arm, seed, layer, cfg.device)
+            vlm, weight, source = load_for_jacobian(arm, seed, layer, cfg.device, RUNS.variant)
             span = output_basis(weight, answer_rows, max(DIMS))
-            per_prompt, running = sensitivities(vlm, batches, span)
+            per_prompt, running = sensitivities(vlm, batches, span, PREFIXES)
             del vlm
             empty_cuda_cache()
 
@@ -173,23 +157,32 @@ if __name__ == "__main__":
         print(f"{arm:>10}" + "".join(f"{summary[arm][str(m)]:>14.4f}" for m in DIMS))
 
     # Paired the way context.md §4.3 pairs everything: the ratio is taken within each
-    # seed and the three ratios averaged — the number the document's table carries. The
+    # seed and the ratios averaged — the number the document's table carries. The
     # ratio of the mean sensitivities is close but not it, and printing that instead
     # would put two conventions behind one comparison.
+    # Filed with their intervals: each aligned arm's change, and the gap between the two
+    # changes (proposal − ablation), in percent.
     reference, *aligned = ARMS
+    changes: dict[str, dict[str, dict[int, float]]] = {}
     for arm in aligned:
         print(f"\n{arm} relative to {reference} (ratio per seed, then averaged)")
         for m in DIMS:
-            seeds = [
-                100 * (results[arm][str(s)]["by_dim"][str(m)]["sensitivity"]
-                       / results[reference][str(s)]["by_dim"][str(m)]["sensitivity"] - 1)
+            seeds = {
+                s: 100 * (results[arm][str(s)]["by_dim"][str(m)]["sensitivity"]
+                          / results[reference][str(s)]["by_dim"][str(m)]["sensitivity"] - 1)
                 for s in SEEDS
-            ]
-            print(f"  m = {m:>3}:  {mean(seeds):+6.1f}%   seeds "
-                  + " ".join(f"{v:+6.1f}%" for v in seeds))
+            }
+            changes.setdefault(str(m), {})[arm] = seeds
+            print(f"  m = {m:>3}:  {mean(seeds.values()):+6.1f}%   seeds "
+                  + " ".join(f"{v:+6.1f}%" for v in seeds.values()))
+    intervals = {
+        m: {arm: interval(by_seed) for arm, by_seed in by_arm.items()}
+        | {"proposal_minus_ablation": paired_difference(by_arm["proposal"], by_arm["ablation"])}
+        for m, by_arm in changes.items()
+    }
 
     save_json({
-        "timestamp": TIMESTAMP,
+        "run_ids": run_ids(RUNS),
         "checkpoint": CHECKPOINT_NAME,
         "site_layer": layer,
         "dims": list(DIMS),
@@ -198,5 +191,6 @@ if __name__ == "__main__":
         "prefixes": list(PREFIXES),
         "runs": results,
         "means": summary,
+        "changes": intervals,
     }, OUT_PATH)
     print(f"\nwritten: {OUT_PATH}")

@@ -5,7 +5,7 @@ from __future__ import annotations
 import random
 import zlib
 from pathlib import Path
-from typing import Any, Literal, get_args
+from typing import Any, Literal, NamedTuple, get_args
 
 import torch
 from schedulefree import RAdamScheduleFree
@@ -19,7 +19,7 @@ from .logit_scale import INIT_SCALE, LogitScale
 from .losses import supervised_contrastive_loss
 from .metrics import MAX_STABILITY_SAMPLES, Evaluator
 
-__all__ = ["ARMS", "Arm", "Trainer"]
+__all__ = ["ARMS", "Arm", "Subspace", "Trainer"]
 
 Arm = Literal["baseline", "proposal", "ablation"]
 
@@ -27,6 +27,22 @@ Arm = Literal["baseline", "proposal", "ablation"]
 # type rather than restated, so the arms cannot differ between the trainer that checks
 # them, the script that runs them and the analyses that read them back.
 ARMS: tuple[Arm, ...] = get_args(Arm)
+
+
+class Subspace(NamedTuple):
+    """A fixed subspace the alignment is confined to, and where it was taken from.
+
+    `basis` is `(H, m)` with orthonormal columns; the alignment loss then sees `basis^T h`
+    in place of `h` (context.md §8.5, third step). `source` names what produced it, so a
+    run's record says which weights its subspace came from.
+    """
+
+    basis: torch.Tensor
+    source: str
+
+    def describe(self) -> dict[str, Any]:
+        """What a run's records say of it: its width, and where it was taken from."""
+        return {"dim": self.basis.size(1), "source": self.source}
 
 
 class Trainer(BaseTrainer):
@@ -48,6 +64,8 @@ class Trainer(BaseTrainer):
 
     ``align_weight`` is the magnitude of that auxiliary term; ``"baseline"`` pins it to
     zero whatever is passed, so the three arms differ by ``arm`` and nothing else.
+    ``align_subspace`` confines the term to a fixed subspace of the representation (see
+    `_project`); left out, it reads the whole vector, as the reported experiment does.
 
     Every measured metric comes from :class:`~taskalign.training.Evaluator`. What this class
     adds are the terms of the objective it assembled — ``lm_loss``, ``align_loss`` and
@@ -69,6 +87,7 @@ class Trainer(BaseTrainer):
         arm: Arm = "baseline",
         align_weight: float = 0.1,
         init_scale: float = INIT_SCALE,
+        align_subspace: Subspace | None = None,
         # evaluation
         gqa_questions_path: Path | str | None = None,
         gqa_choices_path: Path | str | None = None,
@@ -87,7 +106,9 @@ class Trainer(BaseTrainer):
         self.arm            = arm
         self.align_weight   = 0.0 if arm == "baseline" else align_weight
         self.align_pairing  = "shuffled" if arm == "ablation" else "signature"
+        self.align_subspace = align_subspace
         self.logit_scale    = LogitScale(init_scale=init_scale)
+        self._basis: torch.Tensor | None = None  # the subspace's basis, on the model's device
 
         self._evaluator = Evaluator(
             vlm,
@@ -106,6 +127,9 @@ class Trainer(BaseTrainer):
         # from the constructor default, which every run does. The evaluation arguments
         # above are absent for the opposite reason: they say where the answer key is and
         # how much of it to read, and no choice among them changes the run.
+        # `align_subspace` is absent although it changes the run: it is a tensor, which
+        # `config.json` cannot hold and stay a constructor call. The run keeps it beside
+        # its results instead (`on_phase_end`), and its report names its width and source.
         self.update_config({
             "arm": self.arm,
             "align_weight": self.align_weight,
@@ -212,6 +236,14 @@ class Trainer(BaseTrainer):
         # Persist predictions so any arm can be scored offline with the official
         # evaluator and compared across runs.
         self._evaluator.save_predictions(self.get_metrics_path("predictions"))
+        # The subspace the alignment was confined to, if any: what the run was handed is
+        # part of what the run was, and its checkpoint — the other place it could live —
+        # does not travel with the snapshot.
+        if self.align_subspace is not None:
+            torch.save(
+                {"basis": self.align_subspace.basis.cpu(), "source": self.align_subspace.source},
+                self.get_metrics_path("subspace").with_suffix(".pt"),
+            )
         # And the representations themselves — the object of the whole study, and what
         # every later question about the geometry has to be asked of.
         self._evaluator.save_representations(
@@ -241,6 +273,11 @@ class Trainer(BaseTrainer):
                     # say what it was.
                     "layers": list(self.vlm.layers or ()),
                     "positions": list(self.vlm.positions),
+                    # The width of the fixed subspace aligned inside, and whose it was;
+                    # `None` for the whole vector.
+                    "align_subspace": (
+                        None if self.align_subspace is None else self.align_subspace.describe()
+                    ),
                     "phase": phase.name,
                 },
                 "test_metrics": metrics,
@@ -283,16 +320,26 @@ class Trainer(BaseTrainer):
         return per_site.mean()
 
     def _project(self, representation: torch.Tensor) -> torch.Tensor:
-        """Subspace seam for the alignment target — identity for now.
+        """What the alignment loss sees of one site: `h`, or its coordinates `basis^T h`.
 
-        The settled design constrains the *raw* hidden state directly (no learnable
-        head), so a rise in separation is attributable to `h` itself and the hypothesis
-        stays falsifiable. Whether to confine the contrastive gradient to a fixed
-        subspace — a random orthogonal ``U``, or the model's verbalisable "workspace"
-        directions — is deliberately left open until the representation is measured;
-        that projection would slot in here.
+        The reported experiment constrains the *raw* hidden state (no learnable head), so
+        a rise in separation is attributable to `h` itself and the hypothesis stays
+        falsifiable (context.md §3.3). §8.5's third step confines the loss to the
+        directions that move the answer, and keeps that property by holding the basis
+        fixed: nothing here is learned, so the loss cannot be met by moving a projection
+        instead of the representation. The coordinates are not normalised here — the loss
+        normalises what it is given, so it sees only their direction within the subspace.
+
+        Taken in float32 with autocast off, as `pairwise_cosine` takes its Gram matrix:
+        under bf16 the coordinates would keep two or three digits, and the loss scales
+        their cosines by its logit scale before a logsumexp.
         """
-        return representation
+        if self.align_subspace is None:
+            return representation
+        if self._basis is None:
+            self._basis = self.align_subspace.basis.to(representation.device, torch.float32)
+        with torch.autocast(representation.device.type, enabled=False):
+            return representation.float() @ self._basis
 
     def _pair_labels(self, signatures: list[str], question_ids: list[str]) -> list[str]:
         """Labels defining the contrastive positives — the sole knob the arms vary.

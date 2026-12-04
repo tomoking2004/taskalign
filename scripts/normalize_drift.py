@@ -34,6 +34,9 @@ saved per question, and asks it three ways:
 None of these replaces the decision quantity, which was fixed before the run. They are
 read beside it, and every one is compared across arms exactly as it is: seed-paired, with
 the interval of `taskalign.analysis.statistics`.
+
+Reads what `probe_drift.py` measured of §8.1's five seeds, or with `retake` of the five
+that retake the reported arms (context.md §8), filed under `analyses/retake/`.
 """
 
 from __future__ import annotations
@@ -48,7 +51,9 @@ from taskalign.analysis import (
     ANY,
     ARMS,
     CONFIDENCE,
+    ROBUSTNESS_RUNS,
     analysis_path,
+    chosen_runs,
     eval_report,
     paired_difference,
     site,
@@ -57,8 +62,9 @@ from taskalign.analysis import (
 from taskalign.training import cohens_d
 from taskalign.utils import save_json
 
-SAMPLES_PATH = analysis_path("probe_drift.py").with_suffix(".pt")
-OUT_PATH     = analysis_path(__file__)
+RUNS         = chosen_runs(__doc__, ROBUSTNESS_RUNS)
+SAMPLES_PATH = analysis_path("probe_drift.py", RUNS).with_suffix(".pt")
+OUT_PATH     = analysis_path(__file__, RUNS)
 
 CONTROL = "other_image"
 
@@ -175,9 +181,10 @@ def main() -> None:
     seeds = sorted({int(key.split("/")[1]) for key in samples if "/" in key})
     # The same-signature similarity is measured at the site the loss touched, so this
     # scale exists for that layer only.
-    site_layer, _ = site(seeds)
+    site_layer, _ = site(seeds, RUNS.variant)
     same_signature = {
-        (arm, seed): 1 - eval_report(arm, seed)["representation_stability"]["intra_sim"]
+        (arm, seed):
+            1 - eval_report(arm, seed, RUNS.variant)["representation_stability"]["intra_sim"]
         for arm in ARMS for seed in seeds
     }
 

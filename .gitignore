@@ -4,6 +4,7 @@
 .ruff_cache/
 .vscode/
 __pycache__/
+analyses/debug/
 datasets/
 logs/
 runs/

@@ -21,6 +21,9 @@ loss reading back its own objective.
 
 The same wording control as the signature probe applies, since GQA's questions are
 generated from the programs.
+
+Reads the reported runs, or with `retake` the runs that retake them at five seeds
+(context.md §8), and files the latter under `analyses/retake/`.
 """
 
 from __future__ import annotations
@@ -33,11 +36,12 @@ import torch.nn.functional as F
 
 from taskalign.analysis import (
     ARMS,
-    SEEDS,
-    TIMESTAMP,
     analysis_path,
+    arm_differences,
+    chosen_runs,
     fit_linear,
     representations,
+    run_ids,
     split_mask,
     splitter,
     surface_matrices,
@@ -46,7 +50,9 @@ from taskalign.config import cfg
 from taskalign.utils import load_json, save_json
 
 MIN_POSITIVE = 50      # an operator becomes a target only when it occurs this many times
-OUT_PATH     = analysis_path(__file__)
+RUNS         = chosen_runs(__doc__)
+SEEDS        = RUNS.seeds
+OUT_PATH     = analysis_path(__file__, RUNS)
 
 
 def auc(scores: torch.Tensor, positive: torch.Tensor) -> float:
@@ -98,7 +104,7 @@ def evaluate(
 
 
 if __name__ == "__main__":
-    _, signatures, question_ids = representations(ARMS[0], SEEDS[0])
+    _, signatures, question_ids = representations(ARMS[0], SEEDS[0], RUNS.variant)
     testdev = load_json(cfg.gqa.testdev_questions)
     operator_sets = [s.split(" > ") for s in signatures]
 
@@ -160,20 +166,38 @@ if __name__ == "__main__":
     for arm in ARMS:
         runs = []
         for seed in SEEDS:
-            features, _, _ = representations(arm, seed)
+            features, _, _ = representations(arm, seed, RUNS.variant)
             runs.append(evaluate(F.normalize(features.float(), dim=-1), targets, train))
         results[arm] = {
             k: sum(r[k] for r in runs) / len(runs) for k in ("macro_auc", "exact_set_match")
         } | {
             "per_seed_auc": dict(
                 zip(map(str, SEEDS), (r["macro_auc"] for r in runs), strict=True)
-            )
+            ),
+            "per_seed_exact_set_match": dict(
+                zip(map(str, SEEDS), (r["exact_set_match"] for r in runs), strict=True)
+            ),
         }
         print(f"{arm:>22}  AUC {results[arm]['macro_auc']:6.3f}"
               f"   exact set {results[arm]['exact_set_match']:6.1%}")
 
+    # The arms seed-paired, with their intervals: the AUC as it is, the exact-set match in
+    # percentage points, as the document quotes them.
+    differences = {
+        measure: arm_differences({
+            arm: {int(seed): scale * v for seed, v in results[arm][key].items()}
+            for arm in ARMS
+        })
+        for measure, key, scale in (("macro_auc", "per_seed_auc", 1),
+                                    ("exact_set_match", "per_seed_exact_set_match", 100))
+    }
+    for measure, by_pair in differences.items():
+        d = by_pair["proposal_minus_baseline"]
+        print(f"{f'proposal − baseline, {measure}':>36}  {d['mean']:+7.3f}"
+              f" [{d['ci_low']:+7.3f}, {d['ci_high']:+7.3f}]")
+
     save_json({
-        "timestamp": TIMESTAMP,
+        "run_ids": run_ids(RUNS),
         "min_positive": MIN_POSITIVE,
         "operators": len(operators),
         "operators_scored": operators_scored,
@@ -182,5 +206,6 @@ if __name__ == "__main__":
         "split": "signature-disjoint",
         "target_unseen": target_unseen,
         "results": results,
+        "differences": differences,
     }, OUT_PATH)
     print(f"\nwritten: {OUT_PATH}")

@@ -15,7 +15,7 @@ five seeds of §8.1, so the comparison is the document's usual paired one.
 **A run already on file is not measured again.** The nine runs of the reported seeds were
 measured first, and §8.1 adds two seeds to them; what this then has to measure is the six
 runs those two seeds trained. A run is taken from `analyses/` when it was measured under
-everything this would measure it under — the same batch, checkpoint, variants, batch size,
+everything this would measure it under — the same run, checkpoint, variants, batch size,
 and the whole report set — and measured afresh otherwise. The comparison is always made
 over every seed in `SEEDS`, and both files are written over in full.
 
@@ -24,6 +24,13 @@ A trial measures exactly the runs the full pass would, prints them, and writes n
 so the files on record stay the full set's. Twenty-three variants, a control and the base
 pass make twenty-five passes per run, and the twenty-five over the full report set take
 about half an hour on the machine that trained the runs (§8.1).
+
+A trial of a whole job ($TASKALIGN_DEBUG) is another matter: it measures the first
+`DEBUG_LIMIT` questions of its `*_debug` runs and files them under `analyses/debug/`,
+where the next step of the trial reads them.
+
+Reads the five seeds of §8.1, or with `retake` the five that retake the reported arms
+(context.md §8), filed under `analyses/retake/`.
 """
 
 from __future__ import annotations
@@ -41,13 +48,14 @@ from taskalign.analysis import (
     CONFIDENCE,
     CONTROLS,
     FAMILIES,
-    ROBUSTNESS_SEEDS,
+    ROBUSTNESS_RUNS,
     Variant,
     analysis_path,
-    batch_of,
+    chosen_runs,
     measure_run,
     paired_difference,
     require_checkpoints,
+    run_ids,
     site,
     summarize,
     summarize_run,
@@ -60,9 +68,12 @@ from taskalign.utils import load_json, save_json
 
 # `None` is the whole report set; a few dozen proves the wiring in minutes.
 LIMIT: int | None = None
+# What a trial of a whole job measures of its runs (see the module docstring).
+DEBUG_LIMIT = 16
 
-# The seeds compared. context.md §8.1 fixed five before any of the added runs existed.
-SEEDS = ROBUSTNESS_SEEDS
+# The runs compared. context.md §8.1 fixed five seeds before any of the added runs existed.
+RUNS  = chosen_runs(__doc__, ROBUSTNESS_RUNS)
+SEEDS = RUNS.seeds
 
 # The evaluation batch the runs themselves used.
 BATCH = 32
@@ -79,7 +90,7 @@ COMPARED = (
 # The output-side rates, per family, compared the same way.
 RATES = ("flip_rate", "vulnerability", "accuracy")
 
-OUT_PATH     = analysis_path(__file__)
+OUT_PATH     = analysis_path(__file__, RUNS)
 SAMPLES_PATH = OUT_PATH.with_suffix(".pt")
 
 Results = dict[str, dict[str, dict[str, Any]]]
@@ -188,7 +199,7 @@ def on_file(
     Both files are needed: the summaries are in the JSON and the per-question distances
     in the `.pt`, and a run is taken only when it is in both. Nothing is taken from a
     measurement of a part of the report set, of other variants, with another batch size
-    or checkpoint, or of another batch of the same seed.
+    or checkpoint, or of another run of the same arm and seed.
     """
     results: Results = {arm: {} for arm in ARMS}
     samples: dict[str, Any] = {}
@@ -200,11 +211,13 @@ def on_file(
             or filed["variants"] != [{"family": v.family, "name": v.name} for v in variants]):
         return results, samples, None
     saved = torch.load(SAMPLES_PATH, weights_only=False)
+    measured = filed.get("run_ids", {})
+    current = run_ids(RUNS)
     for arm in ARMS:
         for seed in SEEDS:
             key = f"{arm}/{seed}"
             if (str(seed) in filed["runs"][arm] and key in saved
-                    and filed["timestamps"].get(str(seed)) == batch_of(seed)):
+                    and measured.get(key) == current[key]):
                 results[arm][str(seed)] = filed["runs"][arm][str(seed)]
                 samples[key] = saved[key]
     if not samples:
@@ -215,33 +228,34 @@ def on_file(
 
 
 def main(variants: Sequence[Variant]) -> None:
+    limit = DEBUG_LIMIT if cfg.debug else LIMIT
     results, samples, layers = on_file(variants)
     todo = [(arm, seed) for arm in ARMS for seed in SEEDS if str(seed) not in results[arm]]
     print(f"{len(ARMS) * len(SEEDS) - len(todo)} runs on file, {len(todo)} to measure: "
           + (", ".join(f"{arm} seed{seed}" for arm, seed in todo) or "none"))
-    if LIMIT is not None:
+    if limit is not None:
         # What is on file covers the whole report set and a trial only its head, so the
         # trial's rows are not set beside it; the file still decides what to measure.
         samples = {}
-    require_checkpoints(sorted({seed for _, seed in todo}))
-    site_layer, _ = site(SEEDS)
+    require_checkpoints(sorted({seed for _, seed in todo}), RUNS.variant)
+    site_layer, _ = site(SEEDS, RUNS.variant)
     _, processor = build_smolvlm("500M")
     print(f"{len(variants)} perturbed variants in {len(FAMILIES)} families, plus the base "
           f"pass and the image-swap control: {len(variants) + 2} passes per run")
     print(f"report set: {cfg.gqa.testdev_questions}"
-          + (f", first {LIMIT} questions" if LIMIT is not None else "") + "\n")
+          + (f", first {limit} questions" if limit is not None else "") + "\n")
 
     for arm, seed in todo:
         print(f"[{arm} seed{seed}]")
         # The site the loss touched, and the final layer: the paper's hook point.
-        vlm, _ = trained_model(arm, seed, (site_layer, -1), cfg.device)
+        vlm, _ = trained_model(arm, seed, (site_layer, -1), cfg.device, RUNS.variant)
         if layers is None:
             layers = vlm.layers
         elif vlm.layers != layers:
             raise SystemExit(f"{arm} seed{seed} reads layers {vlm.layers}, others {layers}.")
         run = measure_run(
             vlm, processor, cfg.gqa.testdev_questions, cfg.gqa.images, variants,
-            batch_size=BATCH, num_workers=cfg.num_workers, limit=LIMIT, progress=print,
+            batch_size=BATCH, num_workers=cfg.num_workers, limit=limit, progress=print,
         )
         del vlm
         empty_cuda_cache()
@@ -263,20 +277,20 @@ def main(variants: Sequence[Variant]) -> None:
 
     if layers is None:
         raise SystemExit("no run was measured.")
-    if LIMIT is not None:
+    if LIMIT is not None and not cfg.debug:
         print(f"trial over the first {LIMIT} questions: nothing written.")
         return
     comparison = compare(results, layers)
     print_comparison(comparison, site_layer)
 
-    timestamps = {str(seed): batch_of(seed) for seed in SEEDS}
+    ids = run_ids(RUNS)
     save_json({
         "seeds": list(SEEDS),
-        "timestamps": timestamps,
+        "run_ids": ids,
         "checkpoint": CHECKPOINT_NAME,
         "layers": list(layers),
         "site_layer": site_layer,
-        "limit": LIMIT,
+        "limit": limit,
         "batch_size": BATCH,
         "families": [*FAMILIES, ANY],
         "variants": [{"family": v.family, "name": v.name} for v in variants],
@@ -287,7 +301,7 @@ def main(variants: Sequence[Variant]) -> None:
     torch.save(
         {
             "seeds": list(SEEDS),
-            "timestamps": timestamps,
+            "run_ids": ids,
             "layers": list(layers),
             "variants": [v.name for v in variants],
             "families": {v.name: v.family for v in variants},

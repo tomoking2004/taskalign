@@ -1,4 +1,4 @@
-"""Every run-level number the document states, out of the nine runs' own files. No GPU.
+"""Every run-level number the document states, out of the runs' own files. No GPU.
 
 The probes ask new questions of the saved representations. This asks none: it reads what
 the runs already recorded and does the arithmetic the document does — the mean over
@@ -15,6 +15,9 @@ supply them:
   extracted nothing from its labels, which is the claim the shuffled arm rests on.
 - **the epoch's batch count.** The sampler draws by signature, so what an epoch came to
   is a fact about the run rather than a division of the dataset size.
+
+Reads the nine reported runs, or with `retake` the fifteen that retake them at five seeds
+(context.md §8), and files the latter under `analyses/retake/`.
 """
 
 from __future__ import annotations
@@ -25,15 +28,15 @@ from datetime import timedelta
 from taskalign.analysis import (
     ARMS,
     CONFIDENCE,
-    SEEDS,
-    TIMESTAMP,
     analysis_path,
+    chosen_runs,
     constrained_layer,
     eval_report,
     paired_difference,
     reported_accuracy,
     run_config,
     run_id,
+    run_ids,
     summarize,
     training_batches,
     training_duration,
@@ -46,7 +49,9 @@ from taskalign.utils import save_json
 GEOMETRY = ("separation_d", "intra_sim", "inter_sim", "separation")
 LOSSES   = ("lm_loss", "align_loss")
 
-OUT_PATH = analysis_path(__file__)
+RUNS     = chosen_runs(__doc__)
+SEEDS    = RUNS.seeds
+OUT_PATH = analysis_path(__file__, RUNS)
 
 
 def batch_size(arm: str, seed: int) -> int:
@@ -56,31 +61,33 @@ def batch_size(arm: str, seed: int) -> int:
     `log(B - 1)`, so a batch size assumed instead of read would move the line the
     shuffled arm is held to, and move it silently.
     """
-    config = run_config(arm, seed)
+    config = run_config(arm, seed, RUNS.variant)
     if "batch_size" not in config:
         raise SystemExit(
-            f"{run_id(arm, seed)}: config.json records no batch_size, so the collapse "
-            f"value log(B - 1) cannot be derived. It is recorded only when it differs "
+            f"{run_id(arm, seed, RUNS.variant)}: config.json records no batch_size, so the "
+            f"collapse value log(B - 1) cannot be derived. It is recorded only when it differs "
             f"from the trainer default, which this run's did not."
         )
     return int(config["batch_size"])
 
 
 def constrained_site() -> tuple[int, int]:
-    """The layer the nine runs constrained, and the width of its vector.
+    """The layer the runs constrained, and the width of its vector.
 
     Read back from the runs rather than restated from the trainer's default, for the
     same reason the batch size is: the document names the layer in every claim it makes,
     and a default is what the code would do today, not what these runs did. Runs that
-    disagree are refused — nine runs constraining different layers are not one
+    disagree are refused — runs constraining different layers are not one
     experiment, and averaging them would hide that.
     """
-    sites = {(arm, seed): constrained_layer(arm, seed) for arm in ARMS for seed in SEEDS}
+    sites = {
+        (arm, seed): constrained_layer(arm, seed, RUNS.variant) for arm in ARMS for seed in SEEDS
+    }
     distinct = set(sites.values())
     if len(distinct) != 1:
         raise SystemExit(
             "the runs did not constrain the same site, so they are not one experiment: "
-            + ", ".join(f"{run_id(arm, seed)} at layer {layer} ({width}-d)"
+            + ", ".join(f"{run_id(arm, seed, RUNS.variant)} at layer {layer} ({width}-d)"
                         for (arm, seed), (layer, width) in sorted(sites.items()))
         )
     return distinct.pop()
@@ -97,7 +104,7 @@ def collapse_value(size: int) -> float:
 
 
 if __name__ == "__main__":
-    runs = {(arm, seed): eval_report(arm, seed) for arm in ARMS for seed in SEEDS}
+    runs = {(arm, seed): eval_report(arm, seed, RUNS.variant) for arm in ARMS for seed in SEEDS}
     for (arm, seed), report in runs.items():
         recorded = report["config"]
         if recorded["arm"] != arm or recorded["seed"] != seed:
@@ -116,7 +123,7 @@ if __name__ == "__main__":
         for metric in (*LOSSES, "accuracy"):
             values = {
                 seed: (
-                    reported_accuracy(arm, seed)
+                    reported_accuracy(arm, seed, RUNS.variant)
                     if metric == "accuracy"
                     else runs[arm, seed]["test_metrics"][metric]
                 )
@@ -156,13 +163,14 @@ if __name__ == "__main__":
     size = sizes.pop()
     collapse = collapse_value(size)
 
-    batches = {(arm, seed): training_batches(arm, seed) for arm in ARMS for seed in SEEDS}
-    durations = {(arm, seed): training_duration(arm, seed) for arm in ARMS for seed in SEEDS}
+    pairs = [(arm, seed) for arm in ARMS for seed in SEEDS]
+    batches = {(arm, seed): training_batches(arm, seed, RUNS.variant) for arm, seed in pairs}
+    durations = {(arm, seed): training_duration(arm, seed, RUNS.variant) for arm, seed in pairs}
     total = sum(durations.values(), timedelta())
     mean_duration = total / len(durations)
 
     # ── report ───────────────────────────────────────────────────────────────
-    print(f"{len(runs)} runs under {TIMESTAMP}: {', '.join(ARMS)} × seeds "
+    print(f"{len(runs)} {RUNS.name} runs: {', '.join(ARMS)} × seeds "
           f"{', '.join(map(str, SEEDS))}\n")
 
     column = max(len(m) for by in measurements.values() for m in by)
@@ -198,7 +206,7 @@ if __name__ == "__main__":
     print(f"training took {mean_duration} on average, {total} over all {len(runs)} runs")
 
     analysis_json = {
-        "timestamp": TIMESTAMP,
+        "run_ids": run_ids(RUNS),
         "seeds": list(SEEDS),
         "batch_size": size,
         "constrained_layer": layer,

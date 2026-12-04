@@ -17,6 +17,10 @@ and the `all` row is what those verdicts come to. The reported accuracy is the o
 evaluator's own, summarised by `summarize_runs.py`; the two agree to within the hundredth
 of a point the check enforces, and quoting them interchangeably is how a document ends up
 with two spreads for one quantity.
+
+Reads the reported runs, or with `retake` the runs that retake them at five seeds
+(context.md §8), and files the latter under `analyses/retake/`. The report set is what
+the runs answered — all of testdev, except in a trial run, which answers its head.
 """
 
 from __future__ import annotations
@@ -28,13 +32,13 @@ from pathlib import Path
 from taskalign.analysis import (
     ARMS,
     CONFIDENCE,
-    SEEDS,
-    TIMESTAMP,
     analysis_path,
+    chosen_runs,
     paired_difference,
     predictions,
     reported_accuracy,
     run_id,
+    run_ids,
     summarize,
 )
 from taskalign.config import cfg
@@ -44,7 +48,9 @@ from taskalign.utils import load_json, save_json
 # Open-ended on the right because one signature alone holds a quarter of the data:
 # without a top bucket the head would swamp whatever the tail is doing.
 BUCKETS  = ((0, 0), (1, 10), (11, 100), (101, 1_000), (1_001, None))
-OUT_PATH = analysis_path(__file__)
+RUNS     = chosen_runs(__doc__)
+SEEDS    = RUNS.seeds
+OUT_PATH = analysis_path(__file__, RUNS)
 
 
 def label_of(lo: int, hi: int | None) -> str:
@@ -91,7 +97,11 @@ def read_questions(path: Path) -> dict[str, dict[str, str]]:
 
 if __name__ == "__main__":
     train   = read_questions(cfg.gqa.train_questions)
-    testdev = read_questions(cfg.gqa.testdev_questions)
+    answered_first = predictions(ARMS[0], SEEDS[0], RUNS.variant)
+    testdev = {
+        qid: q for qid, q in read_questions(cfg.gqa.testdev_questions).items()
+        if qid in answered_first
+    }
     train_counts = Counter(q["signature"] for q in train.values())
 
     strata = {qid: bucket_of(train_counts[q["signature"]]) for qid, q in testdev.items()}
@@ -115,7 +125,7 @@ if __name__ == "__main__":
     overall: dict[str, dict[int, float]] = defaultdict(dict)
     for arm in ARMS:
         for seed in SEEDS:
-            answered = predictions(arm, seed)
+            answered = predictions(arm, seed, RUNS.variant)
             correct: dict[str, list[int]] = defaultdict(list)
             for qid, q in testdev.items():
                 correct[strata[qid]].append(int(answered[qid] == q["answer"]))
@@ -125,12 +135,12 @@ if __name__ == "__main__":
             scored = [hit for hits in correct.values() for hit in hits]
             overall[arm][seed] = 100 * statistics.mean(scored)
 
-            official = reported_accuracy(arm, seed)
+            official = reported_accuracy(arm, seed, RUNS.variant)
             if abs(overall[arm][seed] - official) > 0.01:
                 raise SystemExit(
-                    f"{run_id(arm, seed)}: recomputed {overall[arm][seed]:.2f} but the "
-                    f"official evaluator reported {official:.2f} — the scoring here is not "
-                    f"faithful."
+                    f"{run_id(arm, seed, RUNS.variant)}: recomputed {overall[arm][seed]:.2f} "
+                    f"but the official evaluator reported {official:.2f} — the scoring here "
+                    f"is not faithful."
                 )
 
     # Each stratum's arms, seed by seed — what the table is printed from and what the
@@ -152,7 +162,7 @@ if __name__ == "__main__":
     print(row("all", len(testdev), all_binary, overall))
 
     save_json({
-        "timestamp": TIMESTAMP,
+        "run_ids": run_ids(RUNS),
         "strata_sizes": {label: sizes[label] for label in labels if sizes[label]},
         "strata_binary_share": binary_share,
         "accuracy_by_stratum": {
