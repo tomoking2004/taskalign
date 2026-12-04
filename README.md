@@ -48,6 +48,31 @@ SDPA と flash-attn とで，`probe_dependence_map.py reported --prompts 8` の�
 
 データセットは [GQA 公式](https://cs.stanford.edu/people/dorarad/gqa/download.html) から取り，`cfg.datasets_root/gqa/` に置く（`images/`・`questions/`・`eval/`）．`train_balanced_questions.json` は 813MB あるので，これを読むスクリプトは立ち上がりに数分かかる．
 
+**研究室機では，Remote Control を systemd のユーザーサービスで回す．** 長いジョブを見張るセッションへ，スマホからいつでも繋がるようにするためである（CLAUDE.md）．`scripts/remote_control.sh` が tmux のセッション `rc` の中で `claude remote-control --continue` を回し，サーバが終わるたびに，このディレクトリで最後に動いたサーバが始めたセッションを呼び戻す．呼び戻しがすぐに断られたとき（サーバが止まってから約4時間を過ぎたときなど）は，新しいセッションを開く．このサービスは止めるときに cgroup の中のプロセスをすべて止める．そこから開いたセッションが始めたジョブも，既定の tmux サーバ（このサービスが持つ）で始めたジョブも一緒に止まるので，ジョブは `systemd-run --user --scope` で別の scope に入れて走らせる（CLAUDE.md）．プロセスを止めると同じセッションへ繋ぎ直すことは確かめたが，機体を再起動した後に上がることは確かめていない．ユニットはリポジトリの外の `~/.config/systemd/user/taskalign-rc.service` にあり，2026-12-04 に次のように入れた．初回は「Enable Remote Control?」と spawn mode（same-dir）を `tmux attach -t rc` で一度だけ答える．
+
+```ini
+[Unit]
+Description=Remote Control server for taskalign (tmux session "rc")
+
+[Service]
+Type=forking
+Environment=PATH=/home/tomoha/.local/bin:/home/tomoha/miniforge3/bin:/usr/local/bin:/usr/bin:/bin
+WorkingDirectory=/home/tomoha/TMU/Master/study/taskalign
+ExecStart=/home/tomoha/miniforge3/bin/tmux new-session -d -s rc bash scripts/remote_control.sh
+ExecStop=/home/tomoha/miniforge3/bin/tmux kill-session -t rc
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=default.target
+```
+
+```bash
+loginctl enable-linger $USER                          # ログインしていなくてもユーザーサービスを動かす
+systemctl --user daemon-reload && systemctl --user enable --now taskalign-rc
+tail logs/remote-control.log                          # 繋ぎ直した時刻
+```
+
 **パスの起点は2つある．** リポジトリが持つのはコード・文書・snapshots・analyses——版管理に載せる物である．`cfg.work_root`（既定は `~/TMU/Master/study/taskalign`）が持つのはデータセットと `runs/`——数十GBあって，版管理にも同期フォルダにも置けない物である．どちらがどちらかは `taskalign/config.py` が答える．
 
 ## 走らせる
@@ -259,6 +284,7 @@ scripts/
   update_progress.py        analyses/ にある結果から，11/27 の進捗報告を組む（torch 不要）
   run_plan.sh               §8.5 第1歩・§8.4 の強さ・§8.5 第2歩を一つのジョブで走らせ，段ごとに記録する
   check_tidy.py             tmp/ の形と __pycache__ を確かめる（CLAUDE.md の決まりの機械の検査）
+  remote_control.sh         研究室機の Remote Control を，終わるたびに同じセッションへ繋ぎ直す（systemd の taskalign-rc が回す）
 ```
 
 **`taskalign/` は，実験を回す側と，済んだ実験を読む側に分かれる．** `train.py`・`sweep.py` は `training/` を，分析の13本は `analysis/` を使う——だから import がそのスクリプトの立ち位置を語る（`generate.py` はモデルを読むだけ，`update_poster.py`・`update_progress.py` は資料を書くだけ，`check_tidy.py` は tmp/ を見るだけなので，どれも要らない）．`sweep.py` だけは両方を使う——どの run が済んでいるかと，マップが選んだ位置を，`analysis/` から読む．`analysis/` のうち学習済みの重みと GPU を要するのは `jacobian.py`・`dependence.py`・`drift.py` で，重みだけを読む口は `experiment.py` にある．残りはノートPCで完結する（`normalize_drift.py` は Cohen's d を `training/` の `metrics.cohens_d` から借りる）．
