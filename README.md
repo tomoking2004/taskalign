@@ -78,7 +78,7 @@ tail logs/remote-control.log                          # 繋ぎ直した時刻
 ## 走らせる
 
 ```bash
-bash scripts/run_plan.sh                   # 研究文書 §8 の次の測定を一つのジョブで（後述．GPU・約28時間）
+bash scripts/run_plan.sh                   # 研究文書 §8.5 第1歩・§8.4 の強さ・§8.5 第2歩を一つのジョブで（いまは走らせない．後述．GPU・約28時間）
 python scripts/train.py                    # 3群 × 乱数種 45・46 を回す（研究文書 §8.1．GPU・約17時間半）
 python scripts/sweep.py strength           # 整合の強さを振る．layer で層，position で位置（GPU・1 run あたり約3時間）
 python scripts/generate.py                 # モデルが読み込めて受け答えするかだけを見る
@@ -102,7 +102,7 @@ python scripts/check_tidy.py               # tmp/ の形と __pycache__ を確�
 
 **モデルを動かすのは7本**——`train.py`・`sweep.py`・`generate.py` と，`probe_bypass_pullback.py`・`probe_dependence.py`・`probe_dependence_map.py`（ヤコビ積を取るのでモデルを走らせる），`probe_drift.py`（加工した画像でモデルを走らせ直す）である．残る12本はモデルを走らせない．`probe_bypass.py` を除いて重みも要らないので，GPU の無い機でも回せる．ただし6本（`audit_dataset.py`・`probe_signature.py`・`probe_operators.py`・`stratify_by_frequency.py`・`summarize_sweep.py`・`probe_bypass.py`）は GQA の質問ファイルを読むので，それを置いた機で回す．分析の13本（`train.py`・`sweep.py`・`generate.py`・`update_poster.py`・`update_progress.py`・`check_tidy.py` を除いたもの）は，それぞれ自分と同じ名前の JSON を `analyses/` に書く（`probe_signature.py` → `analyses/probe-signature.json`．`probe_drift.py` は問ごとの距離を同じ名前の `.pt` にも書く）．どの実験を読むかは `taskalign/analysis/experiment.py` の `TIMESTAMP` が決める（§8.1 で足した乱数種 45・46 のバッチは `ADDED_TIMESTAMP`）．`sweep.py` が学習した run（層・強さ・位置を変えたもの）は，timestamp を書き写さなくても，分析の側が variant の名前から見つける（`finished_timestamp`）．`probe_bypass.py`・`probe_bypass_pullback.py`・`probe_dependence.py`・`probe_dependence_map.py`・`probe_drift.py` の5本は学習済みの重みを要求する（後述）．
 
-`train.py` と `sweep.py` は run の建て方を共有する——`taskalign/training/run.py` の `Settings` と `run_training` である．既定値が報告した実験の値なので，**sweep は変える設定だけを書き，残りが同じであることが目で見える．** `train.py` は冒頭の `DEBUG = True` で，`sweep.py` は `--debug` で，全分割を切り詰めた短い試走になり，数分で配線を確かめられる．`sweep.py` は run を1本ずつ別のプロセスで学習する——run は終わってもホストのメモリを返しきらず，同じプロセスの2本目は1本目の残りを抱えて始まるので，最後の評価の冒頭の山が実行機の RAM（30GB と swap 7GB）を越える．プロセスが終われば，何が抱えていたにせよ全部が返る．山の中身は特定していない．
+`train.py` と `sweep.py` は run の建て方を共有する——`taskalign/training/run.py` の `Settings` と `run_training` である．既定値が報告した実験の値なので，**sweep は変える設定だけを書き，残りが同じであることが目で見える．** `train.py` は冒頭の `DEBUG = True` で，`sweep.py` は `--debug` で，全分割を切り詰めた短い試走になり，数分で配線を確かめられる．`sweep.py` は run を1本ずつ別のプロセスで学習する——run は終わってもホストのメモリを返しきらず，同じプロセスの2本目は1本目の残りを抱えて始まるので，最後の評価の冒頭の山が，移行前の実行機の RAM（30GB と swap 7GB）を越えた．プロセスが終われば，何が抱えていたにせよ全部が返る．山の中身は特定していない．
 
 `train.py` は `SEEDS` の各 seed で baseline → proposal → ablation を順に通す．既定は §8.1 で足した 45・46 で，報告した 42・43・44（`20260829-134859`）は回し直さない．run ごとにモデル・loader・trainer を作り直すので，同じ seed の3群は同じバッチ列を見る（サンプラの epoch カウンタを次の群に持ち越さない）．seed が変わればその並びも初期化も変わるので，**群間の差を run ごとのばらつきと区別できる**．
 
@@ -114,7 +114,7 @@ python scripts/check_tidy.py               # tmp/ の形と __pycache__ を確�
 
 **研究文書 §8 の六つのうち，§8.1 は走らせ終えた．§8.5 の第1歩（答えが依存する層と位置のマップ）と §8.4 の強さは，`run_plan.sh` のジョブで走らせ終えた（2026-11-25〜26）．** 同じジョブの §8.5 の第2歩（マップが選んだ位置への掛け直し）は，6本のうち1本（proposal・乱数種 42）まで学習したところで，2本目が最後の評価の冒頭でメモリが足りずにカーネルに止められ，ジョブごと落ちた（2026-11-26 11:31）．マップでは，第16層の質問を読み終えた6位置のうち依存が最大なのが整合した末尾の位置だったので，第2歩は規則どおり6位置すべてに掛ける．第1歩と強さの結果は，研究文書の §8.4・§8.5 に書き入れてある（2026-11-26）．
 
-**次のジョブは，§8.5 の第3歩（答えを動かす方向に限った整合），§8.4 の層の項（baseline と，第8層・第16層・第24層に掛けた proposal を乱数種5つで学習し直す），§8.5 の第2歩の順に段を置く（2026-11-27．研究文書 §8 の冒頭）．** 三つは baseline を共有し，第3歩と層の項は第16層の proposal も共有するので，一つのジョブにする．第2歩も，済んだ1本を含めて学習し直す．このジョブはまだ組んでいない——第3歩の固定の射影と，層の項で乱数種と群を広げることと，第3歩の表を読む分析が未実装で，`run_plan.sh` にはまだ段が無い．だから `bash scripts/run_plan.sh position` で第2歩の続きを走らせない．その後の §8.6（モデルを圧縮して冗長さを削ってから整合する）は，削る実装から要る．§8.2（稀な署名を表現の側で）にはまだスクリプトが無く，§8.3（答えの型のラベルで整合し，頑健性も測る）は新しい実装を要する．進捗報告を組む `update_progress.py` は，2026-11-27 のゼミで示した計画（方向を限った整合は，位置を変えた掛け直しが §8.5 第2歩の表の1行目に当たったときにだけ行う）のままである．次のジョブの段を足すときに，次の報告に合わせて組み直す．
+**次のジョブは，§8.5 の第3歩（答えを動かす方向に限った整合）と，学会で示した結果の取り直し（§5 と，それを支える §4.4・付録 A.1・A.4・A.6 を，付録 A.2・A.3 と合わせて，同じジョブで学習した3群から乱数種 42–46 の5本で出し直す）の2段で，第3歩を先に置く（2026-12-04．研究文書 §8 の冒頭）．** 第3歩の段は，baseline・方向を限らない proposal・方向を限った proposal・方向を限った ablation を学習する（20回，約58時間）．次の段は，方向を限らない ablation（§5 と同じ設定）を学習する（5回，約14時間半）．§8.4 の層の項と §8.5 の第2歩は，このジョブの後に置く．このジョブはまだ組んでいない——第3歩の固定の射影と，第3歩の表を読む分析と，分析の側が乱数種 42–46 の一つの組を読むことが未実装で，`run_plan.sh` にはまだ段が無い．第2歩は，比べる baseline と一緒にこのジョブの後で学習し直すので，`bash scripts/run_plan.sh position`（`sweep.py position` も）で続きを走らせない．ジョブは数日に渡るので，始めた commit に固定した worktree のコードで，Remote Control のサービスの外の scope で走らせる（CLAUDE.md）．その後の §8.6（モデルを圧縮して冗長さを削ってから整合する）は，削る実装から要る．§8.2（稀な署名を表現の側で）にはまだスクリプトが無く，§8.3（答えの型のラベルで整合し，頑健性も測る）は新しい実装を要する．進捗報告を組む `update_progress.py` は，2026-11-27 のゼミで示した計画のままで，次のジョブでは組み直さない．次のジョブは結果だけを記録し，次のゼミの資料は結果を見てから別に作る（本人の判断，2026-12-04）．
 
 ```bash
 bash scripts/run_plan.sh                   # check → map → strength → position の順に全部
@@ -133,27 +133,74 @@ bash scripts/run_plan.sh strength position # 名指した段だけ
 
 **資料は，読みを新しく作らない．** 研究文書が測る前に結果ごとの読みを決めた測定（強さの曲線が単調に下がるか，§8.5 第2歩の表の何行目か）では，`update_progress.py` は，分析が名指した結果に研究文書が決めておいた文を選ぶ．研究文書が記述だけを置く結果（マップ，第16層の6位置での群の差，掛けた層の向き）では，研究文書と同じ判定（区間が 0 を含むか，向き）で文を選び，記述が値に合わなくなれば組むのを止める．ただし研究文書（§8.4・§8.5）に結果を書き入れるのは人の仕事で，それが済むまで，資料は研究文書より先に進んでいる．PowerPoint の無い機で組んだ資料は，開けることを確かめていない（組み方そのものは，同じスクリプトでノートPCの PowerPoint で確かめてある）．
 
-**研究室機では，pull してから，次のプロンプトを Claude Code に貼る．** これは前のジョブ（マップ → 強さ → 第2歩）のプロンプトで，次のジョブを組んだら書き換える．
+**研究室機では，pull してから，次の二つのプロンプトを順に Claude Code に貼る．** 次のジョブ（§8.5 第3歩と，学会の結果の取り直し）について，一つ目は実装して試走とコミットまでを，二つ目はコミットした版で本走を始めて見張るところまでを頼む（2026-12-04）．二つに分けるのは，実装やプロンプトの誤りが数日の本走にそのまま入らないよう，本走の前に，本人が実装を確かめる区切りを置くためである（CLAUDE.md の提案の形 5）．二つ目の本走の始め方は実装に依るので，一つ目のセッションが実装に合わせて二つ目を直し，refine して確定させる．二つ目は，`taskalign-rc` の Remote Control から開いたセッションに貼り，`<…>` を一つ目の報告の commit で埋める．
 
 ```text
-研究文書 §8 の次の測定（マップ → 整合の強さ → 整合を掛ける位置）を，scripts/run_plan.sh で走らせてください．
+研究文書 §8 の冒頭が決めた次のジョブ——§8.5 第3歩（答えを動かす方向に限った整合）と，学会で示した結果の取り直し——を，研究室機で実装し，GPU の試走を通してコミットするところまで進めてください．本走は始めません．本走は別のセッションが，このセッションのコミットした版から始めます．第3歩の結果は次のゼミ（金曜の間隔から 2026-12-11 と見ているが，確かめていない）で示すので，本走を 12/7（月）の夜までに始めたい（段1は学習だけで約58時間）．
 
-読むもの：CLAUDE.md，README.md の「次の一手を走らせる」，scripts/run_plan.sh の冒頭の説明．
+読むもの：
+- CLAUDE.md（とくに「記録と長い実行」の，Remote Control の項と，固定した版のコードで走らせる項と，研究室機で走らせてノートPCで受け取る項）
+- .claude/context-philosophy.md（研究文書を直すときの書き方）
+- .claude/context.md の §8 冒頭，§8.5 第3歩，§4.2・§4.3，§A.4（第2段の J(U_m) の求め方と第3段の相対感度），§A.6
+- README.md の「次の一手を走らせる」「構成」「研究文書の記述は，コードのどこか」
+- scripts/run_plan.sh，scripts/sweep.py，taskalign/training/run.py，taskalign/training/trainer.py（Trainer._project），taskalign/analysis/experiment.py，scripts/probe_bypass_pullback.py，scripts/probe_dependence.py の冒頭の説明
+
+いまの状態（2026-12-04）：
+- 研究室機は移行後の機（Ubuntu 26.04.1，RTX 5090，RAM 61GB）．conda 環境 taskalign（torch 2.13.0+cu132，flash-attn 2.8.3.post2，train4all 0.12.0），GQA，SmolVLM の重みは揃い，GPU は空いている．
+- これまでに学習した run の重み（runs/）はこの機に無く，移行前の機にある．次のジョブには要らないが，`run_plan.sh check` はいまそれを求めて落ちる．
+- 作業ツリーに，git に載せない snapshots/20261126-051822_relocated_proposal_seed42/metrics/representations.pt（約290MB）が未追跡で在る．
 
 すること：
-1. ジョブを始める前に一度だけ `git pull --rebase` する．
-2. taskalign の入った conda 環境で `python -c "import taskalign, train4all"` が通るかを確かめる．通らなければ，その環境で `pip install -e .` をやり直す．
-3. `bash scripts/run_plan.sh check` を走らせる．データセットか重みが見つからないと言われたら，見つからない場所と，実際に在る場所を報告して止まる．
-4. `nvidia-smi` で GPU が空いているかを見る．ほかのジョブが使っていたら，始めずに報告する．
-5. /ops:exec の分離の形（tmux）で `bash scripts/run_plan.sh map strength position` を始める．
-6. map の試走（8問）が通ったことをログで確かめてから，始めた時刻，ログの在処（logs/run-plan-*.log），各段の終わる見込みの時刻を報告する．
+1. 始める前に一度だけ `git pull --rebase` し，`git status` が上の未追跡のファイルのほかに綺麗なことを確かめる．
+2. 実装する．
+   (a) 第3歩の固定の射影：§8.5 第3歩の決めたとおり，整合損失の手前で h を J(U_32)^T h に置き換える（学習しない．正規化は損失の中）．
+   (b) J(U_32) を，同じジョブで学習した同じ乱数種の baseline の重みから，§A.4 第2段と同じ計算で，検証用の分割の64問で求め，run に渡して保存する．だから，乱数種ごとに baseline を先に学習する．
+   (c) 第3歩の表の行を決める分析：相対感度（第16層の末尾）と正解率の，乱数種を対にした差と区間．行は幅 m=32 で決め，ほかの幅も並べる．方向を限った proposal と限らない proposal の差と，方向を限らない proposal − baseline の相対感度も記述として並べる（後者は，相対感度が下がらない三行を読む条件になる）．学習後の部分空間との主角の余弦の平均と，乱数種の違う baseline どうしの目安も出す．
+   (d) §4.4・§5・A.1〜A.4・A.6 の分析が，新しい一つの組（乱数種 42–46）を読むようにする．出すのは5本での値・区間・乱数種ごとの符号までとし，3本を前提にした読みの規則（§A.4 の「3つの乱数種の符号が揃う」など）を5本でどう読むかは決めない——研究文書 §8 の冒頭のとおり，人が段1の結果を見る前に決める．これまでの run のまま残る結果（§8.4 の強さ，§8.5 第1歩のマップと第2歩の1本，§A.5）を読む分析は，これまでの run を読み続けて壊れないこと．
+   (e) run_plan.sh に2段を足す——段1：baseline，方向を限らない proposal，方向を限った proposal，方向を限った ablation を乱数種 42–46 で学習し（20回），第3歩の分析をする．段2：方向を限らない ablation（§5 と同じ設定）を 42–46 で学習し（5回），§4.4・§5・A.1〜A.4・A.6 を測り直す．check は，これまでの run の重みを求めない．段の記録は analyses/ と snapshots/ だけにし，進捗報告（update_progress.py）は組み直さない——資料は結果を見てから別に作る（本人の判断，2026-12-04）．
+   (f) ジョブを，始めた commit に固定した git worktree のコードで走らせ，結果だけを main の作業ツリーに記録して push する形にする．ジョブは /ops:run-job の分離の形で，`sh -c '…'` の前に `systemd-run --user --scope` を置いて始める．Remote Control のサービス taskalign-rc は止めるときに cgroup の中のプロセスをすべて止め，そこから開いたセッションと既定の tmux サーバで始めたジョブはその cgroup に入るからである（CLAUDE.md）．だから tmux も使わない．service ユニットでなく scope にするのは，scope が呼んだシェルの環境（conda の PATH）と作業ディレクトリをそのまま引き継ぐからである．worktree の作り方と本走の始め方を README の「次の一手を走らせる」に書き，run_plan.sh の冒頭の説明と，二つ目のプロンプト（本走を始める）をそれに合わせて直す．
+   (g) 研究文書 §8.5 第3歩の「要るもの」と，README の「構成」「研究文書の記述は，コードのどこか」を，「実装してあり，未実行」に直す．
+3. 確かめる：`ruff check taskalign scripts` と，スクラッチの仮想環境に CPU 版の依存を入れ，合成した小さな入力で端から端まで通す．
+4. refine する：変えた範囲（コード，run_plan.sh，研究文書，README）に /capstone:refine-project を通す．refine がコードを変えたら，3 をやり直す．
+5. 試走する：refine した後のコードで，本走と同じ始め方で，GPU で各段の試走（--debug）を通す．ジョブのプロセスの cgroup（/proc/<pid>/cgroup）が taskalign-rc.service の外にあることを確かめ，所要時間から本走の各段の終わる見込みを出す．出来た *_debug はごみ箱へ送る．試走の後にコードを変えたら，3 からやり直す——本走は，試走を通したコードと同じものでなければならない．
+6. /capstone:commit-changes で全文を提案し，承認を得てコミットと push をする．本走は始めない．
 
 守ること：
-- コードと設定を変えない．落ちたら，ログの該当箇所と原因の見立てを報告し，直さずに本人に確かめる．同じコマンドで再開できる（済んだ run は学習し直さない）．
-- ジョブが自分で行う記録（commit・push）のほかに，commit・push・pull をしない．
-- 外部に送らない．予稿（papers/pcsj-imps-2026/）に触れない．
+- 研究文書が学習の前に決めたこと（射影の作り方，群，乱数種，表の行と判定）を変えない．決まっていないことをこちらで決めたら，値と理由を研究文書とコードの冒頭に書く．
+- 数値と主張の強さを変えない．結果を研究文書に書き入れない（人の仕事）．アブストラクトと予稿（papers/pcsj-imps-2026/）に触れない．外部に送らない．
+- これまでの run の snapshots・analyses を消さない．representations.pt を git に載せない．
+- taskalign-rc を止めたり起こし直したりしない．
 
-段が終わるたびに報告すること：選ばれた位置と §A.4 の値との差（map），各 run の学習時間と正解率（strength・position），§8.5 第2歩の表の行（position）．
+確かめること：`python papers/pcsj-imps-2026/check.py --hook` が何も言わないこと，`ruff check taskalign scripts`，`python scripts/check_tidy.py`，研究文書と README のリンクの見出しが在ること，文書の句読点が「，．」であること（文字走査）．
+
+報告の形：実装した箇所（ファイルと行番号），こちらで決めたことと理由，refine で直した点，試走の結果と本走の各段の終わる見込み，コミットの hash，見送った点と理由．
+```
+
+```text
+研究文書 §8 の冒頭が決めた次のジョブ——§8.5 第3歩と，学会で示した結果の取り直し——の本走を，研究室機で始めて見張ってください．実装と GPU の試走は前のセッションで済み，commit <試走を通した commit の hash> として push してあります．このセッションは，systemd のユーザーサービス taskalign-rc が回す Remote Control から開いたものです．
+
+読むもの：
+- CLAUDE.md（とくに「記録と長い実行」）
+- README.md の「次の一手を走らせる」（worktree の作り方と本走の始め方，段ごとの見込み）
+- scripts/run_plan.sh の冒頭の説明
+
+すること：
+1. 一度だけ `git pull --rebase` する．`git diff <試走を通した commit の hash> HEAD -- taskalign scripts pyproject.toml` が空であることを確かめる．空でなければ，試走の後にコードが変わっているので，始めずに報告する．
+2. `bash scripts/run_plan.sh check` を走らせる．落ちたら，見つからないものと，実際に在る場所を報告して止まる．
+3. `nvidia-smi` で GPU が空いているかを見る．ほかのジョブが使っていたら，始めずに報告する．
+4. README の手順どおり，試走を通した commit で worktree を作り，/ops:run-job の分離の形で，`systemd-run --user --scope` の中に本走を始める．ジョブのプロセスの cgroup（/proc/<pid>/cgroup）が taskalign-rc.service の外にあることを確かめる．外になければ，止めて報告する．
+5. 最初の run が学習を始めたことをログで確かめ，始めた時刻，ログの在処，段1・段2の終わる見込みを報告する．
+6. 見張る．区切り（段の完了，記録と push の完了，異常停止）ごとにスマホへ通知する．Remote Control が繋ぎ直した後は見張りの待ちが消えているので，本人から一言届いたら，/ops:check-job でログから様子を取り戻し，待ちを起こし直す．
+
+守ること：
+- コードと設定を変えない．落ちたら，ログの該当箇所と原因の見立てを報告し，直さずに本人に確かめる．
+- 手順1の pull と，ジョブが自分で行う記録（commit・push）のほかに，commit・push・pull をしない．
+- taskalign-rc を止めたり起こし直したりしない（このセッションが止まる）．
+- 研究文書の数値と主張の強さを変えない．アブストラクトと予稿（papers/pcsj-imps-2026/）に触れない．外部に送らない．
+
+確かめること：`python papers/pcsj-imps-2026/check.py --hook` が何も言わないこと．
+
+報告の形：始めた commit と worktree の在処，始めた時刻，ログの在処，段ごとの終わる見込み，見送った点と理由．
 ```
 
 **6位置に掛けた run の表現は，git に載らない．** マップが末尾（いま整合している位置）を選ぶと，第2歩は6位置すべてに掛ける．その run の `metrics/representations.pt` は約290MB になり，GitHub が1ファイルに許す 100MB を超えるので，ジョブはこのファイルだけを除いて snapshot を記録する．ファイルは研究室機の `runs/` と作業ツリーに残る．どの位置に掛けたかは `eval.json` の `config.positions` が持つ．
