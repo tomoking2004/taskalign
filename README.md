@@ -48,30 +48,7 @@ SDPA と flash-attn とで，`probe_dependence_map.py reported --prompts 8` の�
 
 データセットは [GQA 公式](https://cs.stanford.edu/people/dorarad/gqa/download.html) から取り，`cfg.datasets_root/gqa/` に置く（`images/`・`questions/`・`eval/`）．`train_balanced_questions.json` は 813MB あるので，これを読むスクリプトは立ち上がりに数分かかる．
 
-**研究室機では，Remote Control を systemd のユーザーサービスで回す．** 長いジョブを見張るセッションへ，スマホからいつでも繋がるようにするためである（CLAUDE.md）．`scripts/remote_control.sh` が tmux のセッション `rc` の中で `claude remote-control --continue` を回し，サーバが終わるたびに，このディレクトリで最後に動いたサーバが始めたセッションを呼び戻す．呼び戻しがすぐに断られたとき（サーバが止まってから約4時間を過ぎたときなど）は，新しいセッションを開く．このサービスは止めるときに cgroup の中のプロセスをすべて止める．そこから開いたセッションが始めたジョブも，既定の tmux サーバ（このサービスが持つ）で始めたジョブも一緒に止まるので，ジョブは `systemd-run --user --scope` で別の scope に入れて走らせる（CLAUDE.md）．プロセスを止めると同じセッションへ繋ぎ直すことは確かめたが，機体を再起動した後に上がることは確かめていない．ユニットはリポジトリの外の `~/.config/systemd/user/taskalign-rc.service` にあり，2026-12-04 に次のように入れた．初回は「Enable Remote Control?」と spawn mode（same-dir）を `tmux attach -t rc` で一度だけ答える．
-
-```ini
-[Unit]
-Description=Remote Control server for taskalign (tmux session "rc")
-
-[Service]
-Type=forking
-Environment=PATH=/home/tomoha/.local/bin:/home/tomoha/miniforge3/bin:/usr/local/bin:/usr/bin:/bin
-WorkingDirectory=/home/tomoha/TMU/Master/study/taskalign
-ExecStart=/home/tomoha/miniforge3/bin/tmux new-session -d -s rc bash scripts/remote_control.sh
-ExecStop=/home/tomoha/miniforge3/bin/tmux kill-session -t rc
-Restart=on-failure
-RestartSec=30
-
-[Install]
-WantedBy=default.target
-```
-
-```bash
-loginctl enable-linger $USER                          # ログインしていなくてもユーザーサービスを動かす
-systemctl --user daemon-reload && systemctl --user enable --now taskalign-rc
-tail logs/remote-control.log                          # 繋ぎ直した時刻
-```
+**研究室機では，Remote Control を見張り役が保つ．** 長いジョブを見張るセッションへ，スマホからいつでも繋がるようにするためである（CLAUDE.md）．見張り役は `/ops:run-remote` が導入した `claude-remote`（OS のユーザーサービス）で，設定とログは `~/claude-remote/<名前>/` に置く．導入・停止・立て直しは `/ops:run-remote`，状態は `/ops:check-job` が答える．ジョブは見張り役の cgroup の外で，`systemd-run --user --scope` に入れて走らせる（CLAUDE.md）．
 
 **パスの起点は2つある．** リポジトリが持つのはコード・文書・snapshots・analyses——版管理に載せる物である．`cfg.work_root`（既定は `~/TMU/Master/study/taskalign`）が持つのはデータセットと `runs/`——数十GBあって，版管理にも同期フォルダにも置けない物である．どちらがどちらかは `taskalign/config.py` が答える．
 
@@ -135,7 +112,7 @@ bash "$JOB"/scripts/run_plan.sh retake        # 名指した段だけ
 
 **ジョブは，始めた commit に固定した worktree のコードで走り，結果を main の作業ツリーに記録する．** 数日のあいだに push されたコードが，走っているジョブに紛れ込まないためである（CLAUDE.md）．`run_plan.sh` は，自分の在る worktree のコードを `PYTHONPATH` で読ませ，snapshots と analyses を main の作業ツリーに書かせる（環境変数 `TASKALIGN_CHECKOUT`．`taskalign/config.py`）．main の作業ツリーからは，`check` のほかは走らない．段は終わるたびに，`analyses/` の結果と済んだ run の `snapshots/` を main の作業ツリーで commit し，`git pull --rebase` してから push する．commit には，走らせたコードの hash が `Code:` の行で載る．だからノートPCでは，`git pull` するだけで結果が揃う． 途中で止まっても，同じ worktree から同じコマンドで再開できる（始め方のブロックを打ち直すと，`git worktree add` が worktree は在ると断るが，残りの行はそのまま走る）．済んだ run は学習し直さない．測定は重みからやり直すが，結果が前と同じなら，その段は何も記録しない．
 
-**始め方．** 研究室機の main の作業ツリーで，`git pull --rebase` を済ませてから，次を一つのシェルで（Claude Code なら一度の呼び出しで）上から順に打つ．後の行は，前の行で有効にした conda 環境と，変数 `COMMIT`・`JOB`・`NAME` に頼るので，シェルを分けると失われる．行どうしを `&&` で繋がない——列の末尾に `&` を置くと，列全体が子のシェルで走り，`NAME` が手元に残らない．`systemd-run --user --scope` は，ジョブを自分の scope に入れ，Remote Control のサービス `taskalign-rc` が止まるときの道連れから外す（なぜ要り，なぜ tmux では足りないかは「準備」の Remote Control の段落）．service でなく scope にするのは，scope が，呼んだシェルの環境（conda の PATH）と作業ディレクトリをそのまま引き継ぐからである．残りは /ops:run-job の分離の形で，ログの末尾に終了コード（`ops-exit=`）が付く．
+**始め方．** 研究室機の main の作業ツリーで，`git pull --rebase` を済ませてから，次を一つのシェルで（Claude Code なら一度の呼び出しで）上から順に打つ．後の行は，前の行で有効にした conda 環境と，変数 `COMMIT`・`JOB`・`NAME` に頼るので，シェルを分けると失われる．行どうしを `&&` で繋がない——列の末尾に `&` を置くと，列全体が子のシェルで走り，`NAME` が手元に残らない．`systemd-run --user --scope` は，ジョブを自分の scope に入れ，見張り役が止まるときの道連れから外す（なぜ要り，なぜ tmux では足りないかは「準備」の Remote Control の段落）．service でなく scope にするのは，scope が，呼んだシェルの環境（conda の PATH）と作業ディレクトリをそのまま引き継ぐからである．残りは /ops:run-job の分離の形で，ログの末尾に終了コード（`ops-exit=`）が付く．
 
 ```bash
 source ~/miniforge3/etc/profile.d/conda.sh
@@ -160,10 +137,10 @@ cat /proc/$(cat "$(ls -t logs/run-plan-*.pid | head -1)")/cgroup   # …/app.sli
 
 **試走は `--debug` で，同じ始め方で走らせる．** 始め方のブロックのうち，`COMMIT` を試す commit に，`sh -c '…'` の中の `run_plan.sh` を `run_plan.sh --debug` に，`NAME` の末尾に `-debug` を足したものに替える．乱数種の先頭2つで，データを切り詰めて `*_debug` の名で学習し，分析は環境変数 `TASKALIGN_DEBUG=1` のもとで，試走の run だけを読んで `analyses/debug/` に書く（git に載らない）．commit も push もしない．まだ commit していないコードを試すなら，worktree にその差分を写してから走らせる．終わったら，`runs/` と `snapshots/` の `*_debug` と，`analyses/debug/` をごみ箱へ送る．
 
-**本走は，次のプロンプトを，`taskalign-rc` の Remote Control から開いたセッションに貼って始める．** `<…>` は，実装と試走を済ませたセッションが報告した commit の hash で埋める．実装と本走を二つのセッションに分けるのは，実装やプロンプトの誤りが数日の本走にそのまま入らないよう，本走の前に，本人が実装を確かめる区切りを置くためである（CLAUDE.md の提案の形 5）．
+**本走は，次のプロンプトを，見張り役（`claude-remote`）の Remote Control から開いたセッションに貼って始める．** `<…>` は，実装と試走を済ませたセッションが報告した commit の hash で埋める．実装と本走を二つのセッションに分けるのは，実装やプロンプトの誤りが数日の本走にそのまま入らないよう，本走の前に，本人が実装を確かめる区切りを置くためである（CLAUDE.md の提案の形 5）．
 
 ```text
-研究文書 §8 の冒頭が決めた次のジョブ——§8.5 第3歩と，学会で示した結果の取り直し——の本走を，研究室機で始めて見張ってください．実装と GPU の試走は前のセッションで済み，commit <試走を通した commit の hash> として push してあります．このセッションは，systemd のユーザーサービス taskalign-rc が回す Remote Control から開いたものです．
+研究文書 §8 の冒頭が決めた次のジョブ——§8.5 第3歩と，学会で示した結果の取り直し——の本走を，研究室機で始めて見張ってください．実装と GPU の試走は前のセッションで済み，commit <試走を通した commit の hash> として push してあります．このセッションは，見張り役（`claude-remote`）が保つ Remote Control から開いたものです．
 
 読むもの：
 - CLAUDE.md（とくに「記録と長い実行」）
@@ -174,7 +151,7 @@ cat /proc/$(cat "$(ls -t logs/run-plan-*.pid | head -1)")/cgroup   # …/app.sli
 1. main の作業ツリーで一度だけ `git pull --rebase` する．`git diff <試走を通した commit の hash> HEAD -- taskalign scripts pyproject.toml` が空であることを確かめる．空でなければ，試走の後にコードが変わっているので，始めずに報告する．
 2. conda 環境 taskalign を有効にするのと同じ呼び出しで（`source ~/miniforge3/etc/profile.d/conda.sh && conda activate taskalign && bash scripts/run_plan.sh check`），check を走らせる．落ちたら，見つからないものと，実際に在る場所を報告して止まる．
 3. `nvidia-smi` で GPU が空いているかを見る．ほかのジョブが使っていたら，始めずに報告する．
-4. README の「始め方」の一つ目のブロックを，COMMIT を <試走を通した commit の hash> にして，一度の呼び出しで上から順に打つ．worktree が作られ，その worktree の run_plan.sh が `systemd-run --user --scope` の中で /ops:run-job の分離の形で始まる．数秒おいて，別の呼び出しで二つ目のブロックを打ち，ジョブのプロセスの cgroup が taskalign-rc.service の外（…/app.slice/run-plan-<時刻>.scope）にあることを確かめる．外になければ，`systemctl --user stop run-plan-<時刻>.scope` でジョブを scope ごと止めて報告する．`/proc/<pid>` が無ければ systemd-run が始められなかったので，`systemd-run --user --scope true` を前面で打って誤りを読み，報告する．
+4. README の「始め方」の一つ目のブロックを，COMMIT を <試走を通した commit の hash> にして，一度の呼び出しで上から順に打つ．worktree が作られ，その worktree の run_plan.sh が `systemd-run --user --scope` の中で /ops:run-job の分離の形で始まる．数秒おいて，別の呼び出しで二つ目のブロックを打ち，ジョブのプロセスの cgroup が 見張り役（claude-remote.service）の外（…/app.slice/run-plan-<時刻>.scope）にあることを確かめる．外になければ，`systemctl --user stop run-plan-<時刻>.scope` でジョブを scope ごと止めて報告する．`/proc/<pid>` が無ければ systemd-run が始められなかったので，`systemd-run --user --scope true` を前面で打って誤りを読み，報告する．
 5. ログの冒頭の `━━` の行が <試走を通した commit の hash> の先頭7桁と worktree を名乗ることと，最初の run が学習を始めたことを確かめ，始めた時刻，worktree とログの在処，direction と retake の段が終わる見込みを報告する．
 6. /ops:run-job の手順2の待ちで見張る．区切り（段の完了，記録と push の完了，異常停止）ごとにスマホへ通知する．Remote Control が繋ぎ直した後は見張りの待ちが消えているので，本人から一言届いたら，/ops:check-job でログから様子を取り戻し，待ちを起こし直す．
 
@@ -182,7 +159,7 @@ cat /proc/$(cat "$(ls -t logs/run-plan-*.pid | head -1)")/cgroup   # …/app.sli
 - コードと設定を変えない．落ちたら，ログの該当箇所と原因の見立てを報告し，直さずに本人に確かめる．
 - 手順1の pull と，ジョブが自分で行う記録（commit・push）のほかに，commit・push・pull をしない．
 - ジョブが終わるまで，worktree を消さない．
-- taskalign-rc を止めたり起こし直したりしない（このセッションが止まる）．
+- 見張り役（`claude-remote`）を止めたり起こし直したりしない（このセッションが止まる）．
 - 研究文書の数値と主張の強さを変えない．アブストラクトと予稿（papers/pcsj-imps-2026/）に触れない．外部に送らない．
 
 確かめること：`python papers/pcsj-imps-2026/check.py --hook` が何も言わないこと．
@@ -322,7 +299,6 @@ scripts/
   update_progress.py        analyses/ にある結果から，11/27 の進捗報告を組む（torch 不要）
   run_plan.sh               §8.5 第3歩と学会の結果の取り直しを，固定した worktree から一つのジョブで走らせ，段ごとに記録する
   check_tidy.py             tmp/ の形と __pycache__ を確かめる（CLAUDE.md の決まりの機械の検査）
-  remote_control.sh         研究室機の Remote Control を，終わるたびに同じセッションへ繋ぎ直す（systemd の taskalign-rc が回す）
 ```
 
 **`taskalign/` は，実験を回す側と，済んだ実験を読む側に分かれる．** `train.py`・`sweep.py` は `training/` を，分析の15本は `analysis/` を使う——だから import がそのスクリプトの立ち位置を語る（`generate.py` はモデルを読むだけ，`update_poster.py`・`update_progress.py` は資料を書くだけ，`check_tidy.py` は tmp/ を見るだけなので，どれも要らない）．`sweep.py` だけは両方を使う——どの run が済んでいるかと，マップが選んだ位置を `analysis/` から読み，§8.5 第3歩の部分空間を `analysis/` で求める．`analysis/` のうち学習済みの重みと GPU を要するのは `jacobian.py`・`dependence.py`・`drift.py` で，重みだけを読む口は `experiment.py` にある．残りはノートPCで完結する（`normalize_drift.py` は Cohen's d を `training/` の `metrics.cohens_d` から借りる）．
