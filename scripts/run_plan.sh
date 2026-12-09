@@ -24,8 +24,9 @@
 # code is the worktree's ($PYTHONPATH), and what the code reads and writes of the
 # checkout — snapshots/ and analyses/ — is the main tree's ($TASKALIGN_CHECKOUT). Start
 # the worktree's copy from the main tree's directory, detached, inside a systemd scope of
-# its own (README, "次の一手を走らせる"): the Remote Control service stops every process
-# in its cgroup when it stops, and the job must outlive it.
+# its own (README, "次の一手を走らせる"): the Remote Control service's unit has
+# KillMode=process, so the job outlives a stop anyway; the scope guards against a unit
+# swapped for one with KillMode=control-group, which would stop every process in its cgroup.
 #
 # Each stage ends by committing the snapshots and analyses it produced to the main tree,
 # pulling the other machine's commits under them and pushing — so a stage that finished

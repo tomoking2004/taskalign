@@ -48,7 +48,7 @@ SDPA と flash-attn とで，`probe_dependence_map.py reported --prompts 8` の�
 
 データセットは [GQA 公式](https://cs.stanford.edu/people/dorarad/gqa/download.html) から取り，`cfg.datasets_root/gqa/` に置く（`images/`・`questions/`・`eval/`）．`train_balanced_questions.json` は 813MB あるので，これを読むスクリプトは立ち上がりに数分かかる．
 
-**研究室機では，Remote Control を見張り役が保つ．** 長いジョブを見張るセッションへ，スマホからいつでも繋がるようにするためである（CLAUDE.md）．見張り役は `/ops:run-remote` が導入した `claude-remote`（OS のユーザーサービス）で，設定とログは `~/claude-remote/<名前>/` に置く．導入・停止・立て直しは `/ops:run-remote`，状態は `/ops:check-job` が答える．ジョブは見張り役の cgroup の外で，`systemd-run --user --scope` に入れて走らせる（CLAUDE.md）．
+**研究室機では，Remote Control を見張り役が保つ．** 長いジョブを見張るセッションへ，スマホからいつでも繋がるようにするためである（CLAUDE.md）．見張り役は `/ops:run-remote` が導入した `claude-remote`（OS のユーザーサービス）で，設定とログは `~/claude-remote/<名前>/` に置く．導入・停止・立て直しは `/ops:run-remote`，状態は `/ops:check-job` が答える．見張り役のユニットは `KillMode=process` なので，止めても，`/ops:run-job` の分離の形で走らせたジョブは残る（2026-12-09 に確かめた）．数日を越えるジョブには，`KillMode` が違うユニットに入れ替わっても道連れにならない備えとして，`systemd-run --user --scope` も添える（CLAUDE.md）．
 
 **パスの起点は2つある．** リポジトリが持つのはコード・文書・snapshots・analyses——版管理に載せる物である．`cfg.work_root`（既定は `~/TMU/Master/study/taskalign`）が持つのはデータセットと `runs/`——数十GBあって，版管理にも同期フォルダにも置けない物である．どちらがどちらかは `taskalign/config.py` が答える．
 
@@ -112,7 +112,7 @@ bash "$JOB"/scripts/run_plan.sh retake        # 名指した段だけ
 
 **ジョブは，始めた commit に固定した worktree のコードで走り，結果を main の作業ツリーに記録する．** 数日のあいだに push されたコードが，走っているジョブに紛れ込まないためである（CLAUDE.md）．`run_plan.sh` は，自分の在る worktree のコードを `PYTHONPATH` で読ませ，snapshots と analyses を main の作業ツリーに書かせる（環境変数 `TASKALIGN_CHECKOUT`．`taskalign/config.py`）．main の作業ツリーからは，`check` のほかは走らない．段は終わるたびに，`analyses/` の結果と済んだ run の `snapshots/` を main の作業ツリーで commit し，`git pull --rebase` してから push する．commit には，走らせたコードの hash が `Code:` の行で載る．だからノートPCでは，`git pull` するだけで結果が揃う． 途中で止まっても，同じ worktree から同じコマンドで再開できる（始め方のブロックを打ち直すと，`git worktree add` が worktree は在ると断るが，残りの行はそのまま走る）．済んだ run は学習し直さない．測定は重みからやり直すが，結果が前と同じなら，その段は何も記録しない．
 
-**始め方．** 研究室機の main の作業ツリーで，`git pull --rebase` を済ませてから，次を一つのシェルで（Claude Code なら一度の呼び出しで）上から順に打つ．後の行は，前の行で有効にした conda 環境と，変数 `COMMIT`・`JOB`・`NAME` に頼るので，シェルを分けると失われる．行どうしを `&&` で繋がない——列の末尾に `&` を置くと，列全体が子のシェルで走り，`NAME` が手元に残らない．`systemd-run --user --scope` は，ジョブを自分の scope に入れ，見張り役が止まるときの道連れから外す（なぜ要り，なぜ tmux では足りないかは「準備」の Remote Control の段落）．service でなく scope にするのは，scope が，呼んだシェルの環境（conda の PATH）と作業ディレクトリをそのまま引き継ぐからである．残りは /ops:run-job の分離の形で，ログの末尾に終了コード（`ops-exit=`）が付く．
+**始め方．** 研究室機の main の作業ツリーで，`git pull --rebase` を済ませてから，次を一つのシェルで（Claude Code なら一度の呼び出しで）上から順に打つ．後の行は，前の行で有効にした conda 環境と，変数 `COMMIT`・`JOB`・`NAME` に頼るので，シェルを分けると失われる．行どうしを `&&` で繋がない——列の末尾に `&` を置くと，列全体が子のシェルで走り，`NAME` が手元に残らない．`systemd-run --user --scope` は，ジョブを自分の scope に入れ，見張り役のユニットの `KillMode` が変わっても，止まるときの道連れにならないようにする備えである（「準備」の Remote Control の段落）．service でなく scope にするのは，scope が，呼んだシェルの環境（conda の PATH）と作業ディレクトリをそのまま引き継ぐからである．残りは /ops:run-job の分離の形で，ログの末尾に終了コード（`ops-exit=`）が付く．
 
 ```bash
 source ~/miniforge3/etc/profile.d/conda.sh
