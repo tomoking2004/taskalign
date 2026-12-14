@@ -169,7 +169,7 @@ cat /proc/$(cat "$(ls -t logs/run-plan-*.pid | head -1)")/cgroup   # …/app.sli
 - 見張り役（`claude-remote`）を止めたり起こし直したりしない（このセッションが止まる）．
 - 研究文書の数値と主張の強さを変えない．アブストラクトと予稿（papers/pcsj-imps-2026/）に触れない．外部に送らない．
 
-確かめること：`python papers/pcsj-imps-2026/check.py --hook` が何も言わないこと．
+確かめること：`echo '{}' | python papers/pcsj-imps-2026/check.py --hook` が何も言わないこと（フックの入力を標準入力から読むので，何も渡さないと待ち続ける）．
 
 報告の形：始めた commit と worktree の在処，始めた時刻，ログの在処，段ごとの終わる見込み，見送った点と理由．
 ```
