@@ -9,10 +9,10 @@
 #   bash scripts/run_plan.sh --debug direction  a trial of the stages named
 #
 #   check      the package, the dataset, the disk and the remote are where the job needs them
-#   track      the baseline measuring J(U_32) every 500 steps, a proposal fixed in the J(U_32)
-#              of the trained baseline, and the proposal and the ablation aligned inside the
-#              J(U_32) they measure every 500 steps, at seeds 42–46 (20 runs); the rows of
-#              §8.5's fourth step
+#   track      the baseline measuring J(U_32) every 500 steps, and the proposal and the
+#              ablation aligned inside the J(U_32) they measure every 500 steps, at seeds
+#              42–46 (15 runs); the rows of §8.5's fourth step, read beside the third step's
+#              fixed proposals, which are not trained again
 #   direction  the baseline and the proposal, then the proposal and the ablation aligned inside
 #              the baseline's J(U_32), at seeds 42–46 (20 runs); the row of §8.5's table
 #   retake     the ablation at the same seeds (5 runs); §4.4, §5, §A.1–§A.4 and §A.6 measured
@@ -39,7 +39,7 @@
 # pulling the other machine's commits under them and pushing — so a stage that finished
 # stays finished whatever happens to the next, and pulling on the other machine brings
 # the results. Nothing rebuilds a deck: the slides are made after the results are read
-# (2026-12-04). On an RTX 5090, `track` takes about 62 hours of training, and `direction`
+# (2026-12-04). On an RTX 5090, `track` takes about 47 hours of training, and `direction`
 # and `retake` took about 58 and 14.5.
 #
 # It is safe to start again from the same worktree. A run that finished is not trained
@@ -48,8 +48,10 @@
 #
 # `--debug` trains `*_debug` runs at two seeds on splits cut to a smoke test, with
 # $TASKALIGN_DEBUG set so that every analysis reads those and writes under
-# analyses/debug/. It records nothing and pushes nothing, and may run from a worktree
-# whose code is not yet committed. Send what it leaves to the trash afterwards.
+# analyses/debug/ — except the third step's fixed proposals, which `track` reads as they
+# are, since it does not train them (probe_tracking.py says why). It records nothing and
+# pushes nothing, and may run from a worktree whose code is not yet committed. Send what
+# it leaves to the trash afterwards.
 
 set -euo pipefail
 
@@ -133,9 +135,9 @@ for path in (cfg.gqa.train_questions, cfg.gqa.val_questions, cfg.gqa.testdev_que
         raise SystemExit(f"not found: {path}")
 cfg.runs_root.mkdir(parents=True, exist_ok=True)
 free = shutil.disk_usage(cfg.runs_root).free / 2**30
-# 20 runs, each keeping a checkpoint of about 6GB beside its records.
+# 15 runs, each keeping a checkpoint of about 6GB beside its records.
 if free < 200:
-    raise SystemExit(f"{free:.0f}GB free under {cfg.runs_root}; the job keeps about 120GB")
+    raise SystemExit(f"{free:.0f}GB free under {cfg.runs_root}; the job keeps about 90GB")
 print(f"code {code} · checkout {cfg.snapshots_root.parent}")
 print(f"device {cfg.device} · dataset {cfg.gqa.root} · runs {cfg.runs_root} ({free:.0f}GB free)")
 EOF
@@ -144,6 +146,20 @@ EOF
 }
 
 stage_track() {
+    # The step reads the third step's fixed proposals and does not train them, so make sure
+    # all five are there before the days of training rather than after.
+    say "track: the third step's fixed proposals"
+    "$PY" - <<'PY'
+from taskalign.analysis import (
+    DIRECTION, RETAKE_SEEDS, align_subspace, outside_trial, require_checkpoints,
+)
+
+with outside_trial():
+    require_checkpoints(RETAKE_SEEDS, DIRECTION, arms=("proposal",))
+    for seed in RETAKE_SEEDS:
+        align_subspace("proposal", seed, DIRECTION)
+print(f"the weights and the subspace of each are there, at seeds {list(RETAKE_SEEDS)}")
+PY
     say "track: training"
     run sweep.py track
     say "track: dependence, and the rows of the step"
@@ -154,12 +170,12 @@ stage_track() {
 
 context.md §8.5's fourth step: the baseline, the proposal and the
 ablation measuring J(U_32) every 500 steps while they train, the two
-aligned arms aligning inside the latest, and a proposal fixed in the
-J(U_32) of the trained baseline, at seeds 42-46; how hard each run's
-answer leans on layer 16, how far the subspaces moved, and the rows
-of the step's readings." \
+aligned arms aligning inside the latest, at seeds 42-46; how hard each
+run's answer leans on layer 16, beside the third step's fixed
+proposals, how far the subspaces moved, and the rows of the step's
+readings." \
         analyses/probe-tracking.json analyses/summarize-tracking.json \
-        $(snapshots tracked) $(snapshots fixed)
+        $(snapshots tracked)
 }
 
 stage_direction() {

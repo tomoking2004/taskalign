@@ -18,8 +18,9 @@ writes over the files the presented numbers rest on. The same job trains §8.5's
 step beside it — the proposal and the ablation aligned inside a fixed answer subspace,
 under the variant `direction` — which is compared with the retake's baseline and proposal.
 §8.5's fourth step is a job of its own: the three arms under the variant `tracked`, each
-measuring its answer subspace again while it trains, and a proposal under `fixed`, aligned
-inside the subspace of that seed's tracked baseline.
+measuring its answer subspace again while it trains. The proposal it sets them against,
+aligned inside a fixed subspace, is the third step's, read where that job left it
+(`outside_trial`).
 
 The readers below are the only door onto a run's files. Going through them keeps the
 layout of a snapshot in one place, and lets the check that the runs line up row for row
@@ -29,8 +30,10 @@ happen on every read instead of being remembered by each caller.
 from __future__ import annotations
 
 import argparse
+import os
 import re
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
@@ -50,8 +53,6 @@ __all__ = [
     "CHECKPOINT_NAME",
     "DIRECTION",
     "DIRECTION_ARMS",
-    "FIXED",
-    "FIXED_ARMS",
     "LAYER_VARIANTS",
     "MODEL",
     "RELOCATED",
@@ -82,6 +83,7 @@ __all__ = [
     "constrained_positions",
     "eval_report",
     "finished_timestamp",
+    "outside_trial",
     "predictions",
     "reported_accuracy",
     "representations",
@@ -134,13 +136,11 @@ RETAKE_SEEDS      = (42, 43, 44, 45, 46)
 DIRECTION         = "direction"
 DIRECTION_ARMS: tuple[Arm, ...] = ("proposal", "ablation")
 # §8.5's fourth step, at the same seeds: the three arms measuring the answer subspace
-# again while they train — the aligned two aligning inside it, the baseline recording it —
-# and a proposal aligned inside the subspace its seed's tracked baseline pulls back once
-# trained, as the third step's were.
+# again while they train — the aligned two aligning inside it, the baseline recording it.
+# The proposal fixed in a subspace it is read against is the third step's, not trained
+# again (2026-12-14): the step's values are not for the paper.
 TRACKED           = "tracked"
 TRACKED_ARMS: tuple[Arm, ...] = ARMS
-FIXED             = "fixed"
-FIXED_ARMS: tuple[Arm, ...] = ("proposal",)
 # A trial of a job (`cfg.debug`) trains, and reads, this many of its seeds: the fewest a
 # paired difference can be taken over (`active_seeds`).
 TRIAL_SEEDS       = 2
@@ -169,6 +169,23 @@ RETAKE_RUNS     = RunSet(RETAKE, RETAKE, RETAKE_SEEDS)
 def active_seeds(seeds: tuple[int, ...]) -> tuple[int, ...]:
     """The seeds of `seeds` this process trains or reads: all, or a trial's first few."""
     return seeds[:TRIAL_SEEDS] if cfg.debug else seeds
+
+
+@contextmanager
+def outside_trial() -> Iterator[None]:
+    """Read the runs a real job trained, even inside a trial (`cfg.debug`).
+
+    For the runs a job reads and does not train — §8.5's fourth step reads the third
+    step's fixed proposals. A trial has no `*_debug` stand-in for them, and the stand-in
+    would not be the point: that these very runs can be read is what the trial has to
+    prove before the job is committed to days. They are only read.
+    """
+    trial = os.environ.pop("TASKALIGN_DEBUG", None)
+    try:
+        yield
+    finally:
+        if trial is not None:
+            os.environ["TASKALIGN_DEBUG"] = trial
 
 
 def chosen_runs(description: str | None, reported: RunSet = REPORTED_RUNS) -> RunSet:

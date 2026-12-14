@@ -7,43 +7,48 @@ the runs existed, in three readings:
 - **The table**, the second and third steps' own (`outcome`): the relative sensitivity at
   the width fixed beforehand and the accuracy, each of the tracked proposal against the
   baseline and against the tracked ablation.
-- **Tracking itself**: the tracked proposal against the proposal fixed inside the subspace
-  of its seed's trained baseline. Above zero, tracking left the fall smaller; below, it
-  made the fall larger; across zero, it changed nothing that can be told.
+- **Tracking itself**: the tracked proposal against the third step's proposal, fixed
+  inside the subspace of its seed's trained baseline, paired by seed. Above zero, tracking
+  left the fall smaller; below, it made the fall larger; across zero, it changed nothing
+  that can be told.
 - **Convergence**: how far each tracked subspace moved from one measurement to the next —
   one minus the mean principal cosine of the two, 58 movements in an epoch — averaged over
   the last 15 (late) and the first 15 (early). The row is read from the late movement of
   the tracked proposal against the baseline's; the early one, and the ablation's, are laid
   beside it.
 
-The rest is laid beside them and decides nothing: the other widths; the fixed proposal
-against the baseline, which is the third step's table difference taken in this job; where
-the fixed subspace stood after training against the yardstick of two baselines' — the
-third step's quantity — and whether each tracked run's last subspace was still where its
-trained weights put the answer directions.
+The rest is laid beside them and decides nothing: the other widths; where the fixed
+subspace stood after training against the yardstick of two baselines' — the third step's
+quantity — and whether each tracked run's last subspace was still where its trained
+weights put the answer directions.
 
-Every run is the job's own (context.md §8, the opening). The relative sensitivities and the
-subspaces after training come from `probe_tracking.py`, and a file it wrote for other runs
-than the ones finished now is refused; the movements come from the runs' records. Under
-$TASKALIGN_DEBUG (a trial) it reads the trial's, and averages the movements over one
-measurement apiece, as a trial measures a handful.
+Every run is the job's own but the fixed proposal, which is the third step's: the step's
+values are not for the paper, so that arm was not trained again (2026-12-14). Every
+reading against a baseline is therefore against the job's own. The relative sensitivities
+and the subspaces after training come from `probe_tracking.py`, and a file it wrote for
+other runs than the ones finished now is refused; the movements come from the runs'
+records. Under $TASKALIGN_DEBUG (a trial) it reads the trial's, with the third step's
+fixed proposals at its seeds (`probe_tracking.py` says why), and averages the movements
+over one measurement apiece, as a trial measures a handful.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
+from contextlib import AbstractContextManager, nullcontext
 from statistics import fmean
 from typing import Any
 
 from taskalign.analysis import (
     DIMS,
-    FIXED,
+    DIRECTION,
     OUTCOMES,
     PRIMARY_DIM,
     TRACKED,
     PairedDifference,
     analysis_path,
     outcome,
+    outside_trial,
     paired_difference,
     reported_accuracy,
     run_id,
@@ -57,19 +62,19 @@ MEASURED = analysis_path("probe_tracking.py")
 OUT_PATH = analysis_path(__file__)
 
 # The runs by the names `probe_tracking.py` files them under, and the names the readings
-# use for them: the table's baseline, proposal and ablation are the three tracked runs.
+# use for them: the table's baseline, proposal and ablation are the three tracked runs,
+# and the fixed proposal is the third step's.
 BASELINE = f"{TRACKED}_baseline"
 PROPOSAL = f"{TRACKED}_proposal"
 ABLATION = f"{TRACKED}_ablation"
-FIXED_PROPOSAL = f"{FIXED}_proposal"
+FIXED_PROPOSAL = f"{DIRECTION}_proposal"
 TABLE = {"baseline": BASELINE, "proposal": PROPOSAL, "ablation": ABLATION}
 # The differences filed, `<left>_minus_<right>`, in the order they are read: the table's
-# two, what tracking changed, then the third step's difference as this job takes it.
+# two, then what tracking changed.
 DIFFERENCES = {
     "proposal_minus_baseline": (PROPOSAL, BASELINE),
     "proposal_minus_ablation": (PROPOSAL, ABLATION),
     "tracked_minus_fixed": (PROPOSAL, FIXED_PROPOSAL),
-    "fixed_minus_baseline": (FIXED_PROPOSAL, BASELINE),
 }
 TABLE_DIFFERENCES = ("proposal_minus_baseline", "proposal_minus_ablation")
 
@@ -97,6 +102,11 @@ def variant_and_arm(name: str) -> tuple[str, str]:
     """The run a name in `probe_tracking.py`'s file stands for: `<variant>_<arm>`."""
     variant, arm = name.split("_", 1)
     return variant, arm
+
+
+def reading(variant: str) -> AbstractContextManager[None]:
+    """Where a variant's runs are read: the third step's from its job, even in a trial."""
+    return outside_trial() if variant == DIRECTION else nullcontext()
 
 
 def side(d: PairedDifference) -> str:
@@ -150,7 +160,9 @@ if __name__ == "__main__":
     for key, filed in measured["run_ids"].items():
         name, seed = key.split("/")
         variant, arm = variant_and_arm(name)
-        if (now := run_id(arm, int(seed), variant)) != filed:
+        with reading(variant):
+            now = run_id(arm, int(seed), variant)
+        if now != filed:
             raise SystemExit(f"{MEASURED.name} measured {filed}, and the run finished now is "
                              f"{now}. Measure again (`probe_tracking.py`).")
 
@@ -164,7 +176,8 @@ if __name__ == "__main__":
 
     def accuracy_of(name: str, seed: int) -> float:
         variant, arm = variant_and_arm(name)
-        return reported_accuracy(arm, seed, variant)
+        with reading(variant):
+            return reported_accuracy(arm, seed, variant)
 
     accuracy = compared(by_run(accuracy_of), tuple(DIFFERENCES))
 
