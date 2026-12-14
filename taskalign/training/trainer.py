@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import random
+import time
 import zlib
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Literal, NamedTuple, get_args
 
@@ -13,13 +15,14 @@ from train4all import BaseTrainer, Phase
 from train4all.utils import package_versions
 
 from ..data import Batch
+from ..pairwise import mean_principal_cosine
 from ..types import IGNORE_INDEX, VLM, VLMProcessor
 from ..utils import save_json
 from .logit_scale import INIT_SCALE, LogitScale
 from .losses import supervised_contrastive_loss
 from .metrics import MAX_STABILITY_SAMPLES, Evaluator
 
-__all__ = ["ARMS", "Arm", "Subspace", "Trainer"]
+__all__ = ["ARMS", "Arm", "Subspace", "Tracker", "Trainer"]
 
 Arm = Literal["baseline", "proposal", "ablation"]
 
@@ -45,6 +48,25 @@ class Subspace(NamedTuple):
         return {"dim": self.basis.size(1), "source": self.source}
 
 
+class Tracker(NamedTuple):
+    """How the subspace is measured again while the run trains (context.md §8.5, fourth step).
+
+    `measure` is handed the model with the weights the optimizer evaluates in place, in
+    evaluation mode, and returns an `(H, width)` orthonormal basis on the CPU. It is
+    handed in rather than built here: what it measures (the answer directions pulled back
+    to the site) belongs to the analyses, which read this package and so cannot be read
+    by it. `source` says what `measure` measures, for the run's record.
+    """
+
+    measure: Callable[[VLM], torch.Tensor]
+    width: int
+    source: str
+
+    def describe(self, every: int) -> dict[str, Any]:
+        """What a run's records say of it: its width, how often, and what it measures."""
+        return {"dim": self.width, "every": every, "source": self.source}
+
+
 class Trainer(BaseTrainer):
     """Trains a VLM on GQA, optionally aligning same-task internal representations.
 
@@ -66,11 +88,15 @@ class Trainer(BaseTrainer):
     zero whatever is passed, so the three arms differ by ``arm`` and nothing else.
     ``align_subspace`` confines the term to a fixed subspace of the representation (see
     `_project`); left out, it reads the whole vector, as the reported experiment does.
+    ``track_subspace`` measures the subspace again from the run's own weights instead,
+    every ``track_every`` training steps (see `_track`): the aligned arms align inside the
+    latest, and the baseline records them.
 
     Every measured metric comes from :class:`~taskalign.training.Evaluator`. What this class
     adds are the terms of the objective it assembled — ``lm_loss``, ``align_loss`` and
     the learned ``temperature`` — which no other object is in a position to report;
-    nothing about the model is measured here.
+    nothing about the model is measured here, save the tracked subspace, and that by the
+    tracker handed in.
 
     The trainer holds no schedule: every pass a run makes — training, the held-in
     overfitting check, validation, and the final evaluation — is a
@@ -88,6 +114,8 @@ class Trainer(BaseTrainer):
         align_weight: float = 0.1,
         init_scale: float = INIT_SCALE,
         align_subspace: Subspace | None = None,
+        track_subspace: Tracker | None = None,
+        track_every: int = 500,
         # evaluation
         gqa_questions_path: Path | str | None = None,
         gqa_choices_path: Path | str | None = None,
@@ -100,6 +128,10 @@ class Trainer(BaseTrainer):
         # this study's independent variable, and it may not be assigned by accident.
         if arm not in ARMS:
             raise ValueError(f"arm must be one of {ARMS}, got {arm!r}.")
+        if align_subspace is not None and track_subspace is not None:
+            raise ValueError("A run aligns inside a fixed subspace or a tracked one, not both.")
+        if track_every < 1:
+            raise ValueError(f"track_every must be a positive step count, got {track_every}.")
 
         self.vlm            = vlm
         self.processor      = processor
@@ -107,8 +139,16 @@ class Trainer(BaseTrainer):
         self.align_weight   = 0.0 if arm == "baseline" else align_weight
         self.align_pairing  = "shuffled" if arm == "ablation" else "signature"
         self.align_subspace = align_subspace
+        self.track_subspace = track_subspace
+        self.track_every    = track_every
         self.logit_scale    = LogitScale(init_scale=init_scale)
         self._basis: torch.Tensor | None = None  # the subspace's basis, on the model's device
+        # Training steps taken over the whole run: the step `train4all` hands a hook
+        # restarts with each epoch, and the tracker is paced across epochs.
+        self._steps_trained = 0
+        # What the tracker measured, in order: the training step, the basis, the mean
+        # principal cosine with the basis before it (none for the first), and the seconds.
+        self._tracked: list[tuple[int, torch.Tensor, float | None, float]] = []
 
         self._evaluator = Evaluator(
             vlm,
@@ -127,14 +167,16 @@ class Trainer(BaseTrainer):
         # from the constructor default, which every run does. The evaluation arguments
         # above are absent for the opposite reason: they say where the answer key is and
         # how much of it to read, and no choice among them changes the run.
-        # `align_subspace` is absent although it changes the run: it is a tensor, which
-        # `config.json` cannot hold and stay a constructor call. The run keeps it beside
-        # its results instead (`on_phase_end`), and its report names its width and source.
+        # `align_subspace` and `track_subspace` are absent although they change the run:
+        # one is a tensor and the other a function, which `config.json` cannot hold and
+        # stay a constructor call. The run keeps the bases beside its results instead
+        # (`on_phase_end`), and its report names their width and source. `track_every`
+        # is a number, and is recorded where there is a tracker for it to pace.
         self.update_config({
             "arm": self.arm,
             "align_weight": self.align_weight,
             "init_scale": init_scale,
-        })
+        } | ({"track_every": track_every} if track_subspace is not None else {}))
 
         # Which library versions decide what this model does. `BaseTrainer` reports as
         # far as a training framework can know on its own — the machine and the PyTorch
@@ -220,10 +262,25 @@ class Trainer(BaseTrainer):
         # weighed into the next's.
         self._evaluator.reset()
 
+    def on_step_start(self, step: int | None, batch: Batch, phase: Phase) -> None:
+        """Measure the tracked subspace at training step 1, then every `track_every` steps."""
+        if not phase.training:
+            return
+        self._steps_trained += 1
+        if self.track_subspace is None or (self._steps_trained - 1) % self.track_every:
+            return
+        self._track(self._steps_trained)
+
     def on_phase_end(
         self, epoch: int | None, phase: Phase, metrics: dict[str, float]
     ) -> None:
-        """After the final evaluation: save its outputs and report, and snapshot the run."""
+        """After training, keep the tracked bases; after the final evaluation, save its
+        outputs and report, and snapshot the run.
+        """
+        # Written when the training pass ends, so the epoch's snapshot carries them and
+        # the final one does too.
+        if phase.training and self._tracked:
+            self._save_tracked()
         # What marks the final evaluation is that it belongs to no epoch: `test()` runs
         # its phase outside the loop and hands this hook `None`, where every pass
         # `train()` makes carries the epoch it ran in. Keying on the *name* instead
@@ -278,6 +335,12 @@ class Trainer(BaseTrainer):
                     "align_subspace": (
                         None if self.align_subspace is None else self.align_subspace.describe()
                     ),
+                    # The subspace measured again while training, how often, and of what;
+                    # `None` where nothing was.
+                    "track_subspace": (
+                        None if self.track_subspace is None
+                        else self.track_subspace.describe(self.track_every)
+                    ),
                     "phase": phase.name,
                 },
                 "test_metrics": metrics,
@@ -327,19 +390,97 @@ class Trainer(BaseTrainer):
         falsifiable (context.md §3.3). §8.5's third step confines the loss to the
         directions that move the answer, and keeps that property by holding the basis
         fixed: nothing here is learned, so the loss cannot be met by moving a projection
-        instead of the representation. The coordinates are not normalised here — the loss
+        instead of the representation. The fourth step's basis is replaced as training goes,
+        but by measuring the model (`_track`), never by the loss's gradient, so the same
+        holds between two measurements. The coordinates are not normalised here — the loss
         normalises what it is given, so it sees only their direction within the subspace.
 
         Taken in float32 with autocast off, as `pairwise_cosine` takes its Gram matrix:
         under bf16 the coordinates would keep two or three digits, and the loss scales
         their cosines by its logit scale before a logsumexp.
         """
-        if self.align_subspace is None:
+        if self.align_subspace is None and self.track_subspace is None:
             return representation
         if self._basis is None:
+            if self.align_subspace is None:
+                raise RuntimeError("The tracked subspace is measured at the first training "
+                                   "step, and no step has started.")
             self._basis = self.align_subspace.basis.to(representation.device, torch.float32)
         with torch.autocast(representation.device.type, enabled=False):
             return representation.float() @ self._basis
+
+    def _track(self, step: int) -> None:
+        """Measure the subspace on the weights as they stand, and align inside it from here on.
+
+        §8.5's fourth step measures on the weights the optimizer evaluates — schedule-free
+        keeps them apart from the ones it steps — because those are the weights the run is
+        reported and measured on afterwards; at the first step, before any update, they
+        are the pretrained ones. The model goes to evaluation mode for it, as the
+        measurement of a trained run does, and both come back as they were before the
+        step goes on. The stepped weights are copied aside and put back rather than
+        recomputed: the optimizer switches between its two sets by interpolating, which
+        rounds, and 59 switches would leave 59 roundings in the weights. The random state
+        is put back too. So measuring changes nothing the step goes on with: in the
+        baseline, which only records, the run trains as one that does not measure. The
+        basis replaces the one the loss aligned in; where nothing is aligned
+        (`align_weight` 0), it is only recorded.
+        """
+        assert self.track_subspace is not None
+        schedule_free = isinstance(self._optimizer, RAdamScheduleFree)
+        stepped = (
+            [p for group in self._optimizer.param_groups for p in group["params"]]
+            if schedule_free else []
+        )
+        kept = [p.detach().to("cpu", copy=True) for p in stepped]
+        was_training = self.vlm.training
+        devices = [self.vlm.device] if self.vlm.device.type == "cuda" else []
+        started = time.perf_counter()
+        self.vlm.eval()
+        if schedule_free:
+            self._optimizer.eval()
+        try:
+            with torch.random.fork_rng(devices=devices):
+                basis = self.track_subspace.measure(self.vlm).float().cpu()
+        finally:
+            if schedule_free:
+                self._optimizer.train()
+                with torch.no_grad():
+                    for parameter, value in zip(stepped, kept, strict=True):
+                        parameter.copy_(value)
+            self.vlm.train(was_training)
+        seconds = time.perf_counter() - started
+        if basis.size(1) != self.track_subspace.width:
+            raise ValueError(f"The tracker measured a basis {basis.size(1)} wide, "
+                             f"not {self.track_subspace.width}.")
+
+        cosine = mean_principal_cosine(self._tracked[-1][1], basis) if self._tracked else None
+        self._tracked.append((step, basis, cosine, seconds))
+        self._basis = basis.to(self.vlm.device, torch.float32)
+        moved = "" if cosine is None else f", mean principal cosine with the last {cosine:.4f}"
+        peak = (f", peak memory {torch.cuda.max_memory_allocated() / 2**30:.1f}GB"
+                if devices else "")
+        self.print(f"🧭 Subspace measured at step {step} in {seconds:.1f}s{moved}{peak}")
+
+    def _save_tracked(self) -> None:
+        """Every tracked basis, when it was measured, and how far it moved from the last."""
+        assert self.track_subspace is not None
+        steps, bases, cosines, seconds = zip(*self._tracked, strict=True)
+        # Ahead of anything else the run writes there: the training pass ends before the
+        # first file that would have made the folder.
+        path = self.get_metrics_path("tracked_subspaces").with_suffix(".pt")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        torch.save(
+            {
+                "steps": list(steps),
+                "bases": torch.stack(bases),
+                # One fewer than the bases, the first having nothing before it: what
+                # §8.5 reads the subspace's movement from.
+                "cosines": list(cosines[1:]),
+                "seconds": list(seconds),
+                **self.track_subspace.describe(self.track_every),
+            },
+            path,
+        )
 
     def _pair_labels(self, signatures: list[str], question_ids: list[str]) -> list[str]:
         """Labels defining the contrastive positives — the sole knob the arms vary.

@@ -6,11 +6,12 @@ keeps the mean direction. Its third stage asks *how far* the readout moves when 
 does, and keeps the length. Both live here so the two cannot disagree about which layer,
 which position, or which prompts they are talking about.
 
-**The second stage's subspace is also what §8.5's third step aligns inside.** That step
-pulls back a baseline's answer directions the same way, and confines the alignment of the
-runs at its seed to the result (`answer_subspace`). Only the prompts move: the subspace
-becomes part of training, so it is averaged over the validation split rather than the
-report set. The answer rows stay §A.4's — the report set's answer vocabulary — because
+**The second stage's subspace is also what §8.5's third and fourth steps align inside.**
+The third pulls back a baseline's answer directions the same way, and confines the
+alignment of the runs at its seed to the result (`answer_subspace`). The fourth pulls back
+a run's own, again and again while it trains (`answer_tracker`). Only the prompts move:
+the subspace becomes part of training, so it is averaged over the validation split rather
+than the report set. The answer rows stay §A.4's — the report set's answer vocabulary — because
 §8.5 chose the width so that the 32 directions the relative sensitivity averages over and
 the 32 pulled back to build the subspace are the same ones. A vocabulary taken from the
 validation split instead (1,469 answers, 1,985 rows) gives a `U_32` whose principal
@@ -45,6 +46,7 @@ from train4all.utils import empty_cuda_cache
 from ..config import cfg
 from ..data import build_gqa_dataloader
 from ..models import SmolVLM, SmolVLMProcessor
+from ..training import Tracker
 from ..types import VLMProcessor
 from ..utils import load_json
 from .experiment import ARMS, MODEL, SEEDS, Arm, constrained_layer, trained_model
@@ -52,6 +54,7 @@ from .subspaces import answer_token_rows, output_basis
 
 __all__ = [
     "answer_subspace",
+    "answer_tracker",
     "jacobian_batches",
     "load_for_jacobian",
     "orthonormal",
@@ -187,6 +190,28 @@ def orthonormal(pulled: torch.Tensor) -> torch.Tensor:
     return q.contiguous()
 
 
+def _report_answer_rows() -> torch.Tensor:
+    """The output-layer rows of the report set's answers (722): §A.4's, and §8.5's."""
+    testdev = load_json(cfg.gqa.testdev_questions)
+    return answer_token_rows({entry["answer"] for entry in testdev.values()}, MODEL)
+
+
+def _subspace_batches(prompts: int, batch_size: int) -> list[dict[str, Any]]:
+    """The validation split's leading prompts, which §8.5's subspaces are averaged over."""
+    return jacobian_batches(SmolVLMProcessor(), prompts, batch_size, cfg.gqa.val_questions)
+
+
+def _pulled_basis(
+    vlm: SmolVLM,
+    weight: torch.Tensor,
+    rows: torch.Tensor,
+    batches: list[dict[str, Any]],
+    m: int,
+) -> torch.Tensor:
+    """`J(U_m)` of a model whose output layer is `weight`, on the CPU."""
+    return orthonormal(pull_back(vlm, batches, output_basis(weight, rows, m))).cpu()
+
+
 def answer_subspace(
     arm: Arm, seed: int, variant: str, m: int, prompts: int, batch_size: int
 ) -> torch.Tensor:
@@ -195,17 +220,41 @@ def answer_subspace(
     §A.4's second stage, on the run's own output layer and at the site it constrained,
     with the prompts moved off the report set (see the module docstring). §8.5's third
     step aligns inside this subspace of its seed's baseline, and measures it again on
-    the aligned run's weights to see whether it moved.
+    the aligned run's weights to see whether it moved; the fourth measures it on a
+    tracked run's weights, to see whether the tracking kept up.
     """
     layer, _ = constrained_layer(arm, seed, variant)
-    testdev = load_json(cfg.gqa.testdev_questions)
-    rows = answer_token_rows({entry["answer"] for entry in testdev.values()}, MODEL)
     vlm, weight, _ = load_for_jacobian(arm, seed, layer, cfg.device, variant)
-    batches = jacobian_batches(SmolVLMProcessor(), prompts, batch_size, cfg.gqa.val_questions)
-    basis = orthonormal(pull_back(vlm, batches, output_basis(weight, rows, m))).cpu()
-    del vlm, batches
+    basis = _pulled_basis(
+        vlm, weight, _report_answer_rows(), _subspace_batches(prompts, batch_size), m
+    )
+    del vlm
     empty_cuda_cache()
     return basis
+
+
+def answer_tracker(m: int, prompts: int, batch_size: int) -> Tracker:
+    """What measures `J(U_m)` of a model while it trains (context.md §8.5, fourth step).
+
+    The same measurement as `answer_subspace` — the same prompts, answer rows and width —
+    taken on the model as the trainer hands it over rather than on a checkpoint, with its
+    output layer as it stands at that step. The prompts and rows are read once, here, and
+    every measurement reuses them: the step asks that measurements differ by the weights
+    alone.
+    """
+    rows = _report_answer_rows()
+    batches = _subspace_batches(prompts, batch_size)
+
+    def measure(vlm: SmolVLM) -> torch.Tensor:
+        weight = vlm.output_weight.detach().float().cpu()
+        basis = _pulled_basis(vlm, weight, rows, batches, m)
+        empty_cuda_cache()
+        return basis
+
+    return Tracker(
+        measure, m, f"J(U_{m}) of the run's own weights, "
+                    f"over the first {prompts} questions of val_balanced",
+    )
 
 
 def sensitivities(

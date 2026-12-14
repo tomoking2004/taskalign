@@ -15,7 +15,7 @@ from .metrics import (
     representation_stability,
 )
 from .run import Settings, run_training
-from .trainer import ARMS, Arm, Subspace, Trainer
+from .trainer import ARMS, Arm, Subspace, Tracker, Trainer
 
 __all__ = [
     "ARMS",
@@ -26,6 +26,7 @@ __all__ = [
     "LogitScale",
     "Settings",
     "Subspace",
+    "Tracker",
     "Trainer",
     "cohens_d",
     "decode_answers",

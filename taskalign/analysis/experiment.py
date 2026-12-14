@@ -17,6 +17,9 @@ are told to (`RunSet`), and file what they measure under its name, so a retake n
 writes over the files the presented numbers rest on. The same job trains §8.5's third
 step beside it — the proposal and the ablation aligned inside a fixed answer subspace,
 under the variant `direction` — which is compared with the retake's baseline and proposal.
+§8.5's fourth step is a job of its own: the three arms under the variant `tracked`, each
+measuring its answer subspace again while it trains, and a proposal under `fixed`, aligned
+inside the subspace of that seed's tracked baseline.
 
 The readers below are the only door onto a run's files. Going through them keeps the
 layout of a snapshot in one place, and lets the check that the runs line up row for row
@@ -47,6 +50,8 @@ __all__ = [
     "CHECKPOINT_NAME",
     "DIRECTION",
     "DIRECTION_ARMS",
+    "FIXED",
+    "FIXED_ARMS",
     "LAYER_VARIANTS",
     "MODEL",
     "RELOCATED",
@@ -61,6 +66,8 @@ __all__ = [
     "STRENGTH_VARIANTS",
     "SWEEP_SEEDS",
     "TIMESTAMP",
+    "TRACKED",
+    "TRACKED_ARMS",
     "TRIAL_SEEDS",
     "Arm",
     "RunSet",
@@ -82,6 +89,7 @@ __all__ = [
     "run_config",
     "run_id",
     "run_ids",
+    "tracked_subspaces",
     "trained_model",
     "training_batches",
     "training_duration",
@@ -125,8 +133,16 @@ RETAKE            = "retake"
 RETAKE_SEEDS      = (42, 43, 44, 45, 46)
 DIRECTION         = "direction"
 DIRECTION_ARMS: tuple[Arm, ...] = ("proposal", "ablation")
-# A trial of that job (`cfg.debug`) trains, and reads, this many of its seeds: the fewest
-# a paired difference can be taken over (`active_seeds`).
+# §8.5's fourth step, at the same seeds: the three arms measuring the answer subspace
+# again while they train — the aligned two aligning inside it, the baseline recording it —
+# and a proposal aligned inside the subspace its seed's tracked baseline pulls back once
+# trained, as the third step's were.
+TRACKED           = "tracked"
+TRACKED_ARMS: tuple[Arm, ...] = ARMS
+FIXED             = "fixed"
+FIXED_ARMS: tuple[Arm, ...] = ("proposal",)
+# A trial of a job (`cfg.debug`) trains, and reads, this many of its seeds: the fewest a
+# paired difference can be taken over (`active_seeds`).
 TRIAL_SEEDS       = 2
 
 
@@ -362,6 +378,22 @@ def align_subspace(
     if not path.exists():
         raise SystemExit(f"{run_id(arm, seed, variant, timestamp)} aligned no fixed subspace.")
     return torch.load(path, weights_only=False)["basis"]
+
+
+def tracked_subspaces(
+    arm: Arm, seed: int, variant: str = "", timestamp: str | None = None
+) -> dict[str, Any]:
+    """The subspaces a run measured while it trained, as the run saved them.
+
+    Only a run of context.md §8.5's fourth step has them: `steps`, the training step each
+    was measured at; `bases`, `(K, H, m)`; `cosines`, the mean principal cosine of each
+    after the first with the one before it; `seconds`, how long each measurement took;
+    and the tracker's `dim`, `every` and `source`.
+    """
+    path = _snapshot(arm, seed, variant, timestamp) / "metrics" / "tracked_subspaces.pt"
+    if not path.exists():
+        raise SystemExit(f"{run_id(arm, seed, variant, timestamp)} tracked no subspace.")
+    return torch.load(path, weights_only=False)
 
 
 def run_config(

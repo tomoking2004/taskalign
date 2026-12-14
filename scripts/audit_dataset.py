@@ -22,13 +22,13 @@ from itertools import combinations
 from pathlib import Path
 from typing import Any
 
-import torch
 from huggingface_hub import hf_hub_download
 from safetensors import safe_open
 
 from taskalign.analysis import MODEL, PRIMARY_DIM, analysis_path, answer_token_rows, output_basis
 from taskalign.config import cfg
 from taskalign.data import GQADataset, task_signature
+from taskalign.pairwise import principal_cosines
 from taskalign.utils import load_json, save_json
 
 TOP_K    = 10
@@ -115,7 +115,7 @@ def answer_vocabularies(answers: dict[str, set[str]]) -> dict[str, Any]:
     for name in ("train", "val"):
         rows = answer_token_rows(answers[name], MODEL)
         basis = output_basis(output, rows, PRIMARY_DIM)
-        cosines = torch.linalg.svdvals(reported.double().T @ basis.double())
+        cosines = principal_cosines(reported, basis)
         compared[name] = {
             "answers": len(answers[name]),
             "rows": len(rows),

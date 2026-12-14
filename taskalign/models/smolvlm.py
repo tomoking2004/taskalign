@@ -307,6 +307,15 @@ class SmolVLM(nn.Module):
         """The device the parameters are on."""
         return next(self._model.parameters()).device
 
+    @property
+    def output_weight(self) -> torch.Tensor:
+        """The output layer's matrix, `(V, H)`: what turns the readout into a score per token.
+
+        The live parameter, for a measurement taken while the model trains (context.md
+        §8.5, fourth step). A finished run's is read from its checkpoint instead.
+        """
+        return self._model.get_output_embeddings().weight
+
     def _autocast(self) -> torch.autocast:
         """bf16 autocast on CUDA, a transparent no-op on CPU.
 

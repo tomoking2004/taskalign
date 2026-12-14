@@ -1,22 +1,29 @@
 #!/usr/bin/env bash
-# The job context.md §8 opens with, as one job that records itself: §8.5's third step,
-# then the reported results trained and measured again at seeds 42–46.
+# The jobs context.md §8 opens with, as stages that record themselves: §8.5's fourth step,
+# which is the job to run next, and before it §8.5's third step and the reported results
+# trained and measured again at seeds 42–46, which ran from 2026-12-04 to 08.
 #
-#   bash scripts/run_plan.sh                    every stage: check, direction, retake
+#   bash scripts/run_plan.sh                    the next job: check, then track
 #   bash scripts/run_plan.sh check              only make sure the machine is ready
-#   bash scripts/run_plan.sh --debug            a trial of every stage, in minutes
+#   bash scripts/run_plan.sh --debug            a trial of the next job, in minutes
 #   bash scripts/run_plan.sh --debug direction  a trial of the stages named
 #
 #   check      the package, the dataset, the disk and the remote are where the job needs them
+#   track      the baseline measuring J(U_32) every 500 steps, a proposal fixed in the J(U_32)
+#              of the trained baseline, and the proposal and the ablation aligned inside the
+#              J(U_32) they measure every 500 steps, at seeds 42–46 (20 runs); the rows of
+#              §8.5's fourth step
 #   direction  the baseline and the proposal, then the proposal and the ablation aligned inside
 #              the baseline's J(U_32), at seeds 42–46 (20 runs); the row of §8.5's table
 #   retake     the ablation at the same seeds (5 runs); §4.4, §5, §A.1–§A.4 and §A.6 measured
 #              again from the three arms' fifteen runs, into analyses/retake/
 #
-# The stages of the job before this one — the map, the strengths, and the second step's
-# positions — are gone from here. The first two finished (2026-11-25 and 26), and the
-# third is to be trained again after this job, with a baseline of its own (context.md
-# §8.5), so starting it here would compare it with the old one.
+# `direction` and `retake` stay so that their results can be measured again from the same
+# code; run bare, the script starts neither. The stages of the job before them — the map,
+# the strengths, and the second step's positions — are gone from here. The first two
+# finished (2026-11-25 and 26), and the third is to be trained again after §8.5's fourth
+# step and §8.6, with a baseline of its own (context.md §8), so starting it here would
+# compare it with the old one.
 #
 # It runs from a git worktree checked out at the commit it starts from, and records into
 # the main working tree: a job of days must not take up code pushed while it runs, and
@@ -32,7 +39,8 @@
 # pulling the other machine's commits under them and pushing — so a stage that finished
 # stays finished whatever happens to the next, and pulling on the other machine brings
 # the results. Nothing rebuilds a deck: the slides are made after the results are read
-# (2026-12-04). The stages take about 58 and 14.5 hours of training on an RTX 5090.
+# (2026-12-04). On an RTX 5090, `track` takes about 62 hours of training, and `direction`
+# and `retake` took about 58 and 14.5.
 #
 # It is safe to start again from the same worktree. A run that finished is not trained
 # again; the measurements run again from the weights and write what they wrote before;
@@ -56,11 +64,11 @@ if [[ ${1:-} == --debug ]]; then
     DEBUG=1
     shift
 fi
-STAGES=(${@:-check direction retake})
+STAGES=(${@:-check track})
 for name in "${STAGES[@]}"; do
     case $name in
-        check|direction|retake) ;;
-        *) echo "unknown stage: $name (check, direction, retake)"; exit 2 ;;
+        check|track|direction|retake) ;;
+        *) echo "unknown stage: $name (check, track, direction, retake)"; exit 2 ;;
     esac
 done
 
@@ -125,14 +133,33 @@ for path in (cfg.gqa.train_questions, cfg.gqa.val_questions, cfg.gqa.testdev_que
         raise SystemExit(f"not found: {path}")
 cfg.runs_root.mkdir(parents=True, exist_ok=True)
 free = shutil.disk_usage(cfg.runs_root).free / 2**30
-# 25 runs, each keeping a checkpoint of about 6GB beside its records.
+# 20 runs, each keeping a checkpoint of about 6GB beside its records.
 if free < 200:
-    raise SystemExit(f"{free:.0f}GB free under {cfg.runs_root}; the job keeps about 150GB")
+    raise SystemExit(f"{free:.0f}GB free under {cfg.runs_root}; the job keeps about 120GB")
 print(f"code {code} · checkout {cfg.snapshots_root.parent}")
 print(f"device {cfg.device} · dataset {cfg.gqa.root} · runs {cfg.runs_root} ({free:.0f}GB free)")
 EOF
     git -C "$MAIN" fetch --quiet
     echo "the remote is reachable"
+}
+
+stage_track() {
+    say "track: training"
+    run sweep.py track
+    say "track: dependence, and the rows of the step"
+    run probe_tracking.py
+    run summarize_tracking.py
+    # shellcheck disable=SC2046
+    record "chore: add the runs that track the answer directions
+
+context.md §8.5's fourth step: the baseline, the proposal and the
+ablation measuring J(U_32) every 500 steps while they train, the two
+aligned arms aligning inside the latest, and a proposal fixed in the
+J(U_32) of the trained baseline, at seeds 42-46; how hard each run's
+answer leans on layer 16, how far the subspaces moved, and the rows
+of the step's readings." \
+        analyses/probe-tracking.json analyses/summarize-tracking.json \
+        $(snapshots tracked) $(snapshots fixed)
 }
 
 stage_direction() {

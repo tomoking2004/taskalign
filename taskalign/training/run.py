@@ -23,7 +23,7 @@ from ..data import build_gqa_dataloader
 from ..models import Size, build_smolvlm
 from ..utils import make_run_id
 from .logit_scale import INIT_SCALE
-from .trainer import Arm, Subspace, Trainer
+from .trainer import Arm, Subspace, Tracker, Trainer
 
 __all__ = ["Settings", "run_training"]
 
@@ -49,6 +49,13 @@ class Settings:
     # third step). `None` aligns the whole vector, as the reported experiment does; a
     # width asks `run_training` for a basis of that width.
     align_subspace: int | None = None
+    # The width of a subspace measured again while the run trains, from its own weights
+    # (§8.5, fourth step): the aligned arms align inside it, and the baseline records it.
+    # `None` measures nothing; a width asks `run_training` for a tracker of that width.
+    track_subspace: int | None = None
+    # How many training steps apart it is measured, the first at step 1. 500 is §8.5's:
+    # 59 measurements in the epoch of 29,441 steps, adding about four minutes to a run.
+    track_every: int = 500
     epochs: int = 1
     batch_size: int = 32
     learning_rate: float = 1e-5
@@ -61,9 +68,15 @@ class Settings:
     debug: bool = False
 
     def as_debug(self) -> Settings:
-        """The same settings cut down to a smoke test."""
+        """The same settings cut down to a smoke test.
+
+        A smoke test trains a handful of steps, so a tracked subspace is measured every
+        second one: often enough to replace it, and to record how far it moved, more than
+        once.
+        """
         return replace(
-            self, debug=True, batch_size=8, train_limit=64, val_limit=64, testdev_limit=1024
+            self, debug=True, batch_size=8, train_limit=64, val_limit=64, testdev_limit=1024,
+            track_every=2,
         )
 
 
@@ -75,6 +88,7 @@ def run_training(
     timestamp: str,
     variant: str = "",
     subspace: Subspace | None = None,
+    tracker: Tracker | None = None,
 ) -> None:
     """Train one arm at one seed, and leave a run directory and a snapshot behind.
 
@@ -87,13 +101,21 @@ def run_training(
 
     `subspace` is the basis the settings' `align_subspace` asks for. It is handed in
     rather than built here, because it comes from another run's weights, and which run
-    that is belongs to the experiment, not to the machinery.
+    that is belongs to the experiment, not to the machinery. `tracker` is what measures
+    the subspace the settings' `track_subspace` asks for, handed in for the same reason:
+    what it measures belongs to the analyses.
     """
     width = None if subspace is None else subspace.basis.size(1)
     if width != settings.align_subspace:
         raise ValueError(
             f"The settings align inside a subspace of width {settings.align_subspace}, "
             f"and the basis handed in is {width} wide."
+        )
+    tracked = None if tracker is None else tracker.width
+    if tracked != settings.track_subspace:
+        raise ValueError(
+            f"The settings track a subspace of width {settings.track_subspace}, "
+            f"and the tracker handed in measures one {tracked} wide."
         )
     name = f"{variant}_{arm}_seed{seed}" if variant else f"{arm}_seed{seed}"
     run_id = make_run_id(name, debug=settings.debug, ts=timestamp)
@@ -107,6 +129,8 @@ def run_training(
         align_weight=settings.align_weight,
         init_scale=INIT_SCALE,
         align_subspace=subspace,
+        track_subspace=tracker,
+        track_every=settings.track_every,
         num_epochs=settings.epochs,
         batch_size=settings.batch_size,
         learning_rate=settings.learning_rate,
@@ -168,6 +192,7 @@ def run_training(
         "attn_implementation": vlm.attn_implementation,
         "samples_per_signature": settings.samples_per_signature,
         "align_subspace": None if subspace is None else subspace.describe(),
+        "track_subspace": None if tracker is None else tracker.describe(settings.track_every),
         "limits": {
             "train": settings.train_limit,
             "val": settings.val_limit,

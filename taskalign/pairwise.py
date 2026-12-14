@@ -1,4 +1,7 @@
-"""Pairwise comparisons within a batch, shared by the alignment loss and the metrics."""
+"""Pairwise comparisons, shared by the alignment loss, the metrics and the analyses.
+
+Two kinds: between the rows of a batch, and between two subspaces.
+"""
 
 from __future__ import annotations
 
@@ -7,7 +10,7 @@ from collections.abc import Hashable, Sequence
 import torch
 import torch.nn.functional as F
 
-__all__ = ["pairwise_cosine", "pairwise_equal"]
+__all__ = ["mean_principal_cosine", "pairwise_cosine", "pairwise_equal", "principal_cosines"]
 
 
 def pairwise_cosine(features: torch.Tensor) -> torch.Tensor:
@@ -29,3 +32,18 @@ def pairwise_equal(labels: Sequence[Hashable], device: torch.device) -> torch.Te
     ids: dict[Hashable, int] = {}
     codes = torch.tensor([ids.setdefault(label, len(ids)) for label in labels], device=device)
     return codes[:, None] == codes[None, :]
+
+
+def principal_cosines(a: torch.Tensor, b: torch.Tensor) -> torch.Tensor:
+    """The cosines of the principal angles between two subspaces, each `(H, m)` orthonormal.
+
+    All 1 for one subspace, falling as the two part; context.md reads their mean. Taken in
+    float64, where the singular values of `a^T b` are good to far below the differences
+    read between them, and clamped at 1, which rounding can step past.
+    """
+    return torch.linalg.svdvals(a.double().T @ b.double()).clamp(max=1.0)
+
+
+def mean_principal_cosine(a: torch.Tensor, b: torch.Tensor) -> float:
+    """The mean of `principal_cosines`: how close two subspaces are, read as one number."""
+    return principal_cosines(a, b).mean().item()

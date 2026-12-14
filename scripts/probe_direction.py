@@ -29,7 +29,6 @@ from itertools import combinations
 from statistics import fmean
 from typing import Any
 
-import torch
 from train4all.utils import empty_cuda_cache
 
 from taskalign.analysis import (
@@ -59,6 +58,7 @@ from taskalign.analysis import (
 )
 from taskalign.config import cfg
 from taskalign.models import SmolVLMProcessor
+from taskalign.pairwise import mean_principal_cosine
 from taskalign.utils import load_json, save_json
 
 # The runs each seed contributes, by the name the results file them under: the retake's
@@ -74,11 +74,6 @@ RUNS: dict[str, tuple[str, Arm]] = {
 SEEDS    = active_seeds(RETAKE_SEEDS)
 PROMPTED = TRIAL_PROMPTS if cfg.debug else PROMPTS
 OUT_PATH = analysis_path(__file__)
-
-
-def principal_cosine(a: torch.Tensor, b: torch.Tensor) -> float:
-    """The mean cosine of the principal angles between two subspaces, each `(H, m)` orthonormal."""
-    return torch.linalg.svdvals(a.double().T @ b.double()).clamp(max=1.0).mean().item()
 
 
 if __name__ == "__main__":
@@ -123,9 +118,9 @@ if __name__ == "__main__":
     after = {}
     for seed in SEEDS:
         moved = answer_subspace("proposal", seed, DIRECTION, PRIMARY_DIM, PROMPTED, BATCH)
-        after[str(seed)] = principal_cosine(fixed[seed], moved)
+        after[str(seed)] = mean_principal_cosine(fixed[seed], moved)
     between = {
-        f"{a}-{b}": principal_cosine(fixed[a], fixed[b]) for a, b in combinations(SEEDS, 2)
+        f"{a}-{b}": mean_principal_cosine(fixed[a], fixed[b]) for a, b in combinations(SEEDS, 2)
     }
     print(f"\nmean principal cosine, J(U_{PRIMARY_DIM}) after training vs. the fixed one: "
           + "  ".join(f"seed{s} {v:.3f}" for s, v in after.items()))

@@ -9,6 +9,7 @@ neighbouring ones, one setting at a time:
     python scripts/sweep.py position    the position the map chose (§8.5, second step)
     python scripts/sweep.py direction   the answer directions alone (§8.5, third step)
     python scripts/sweep.py retake      the rest of the reported arms again, at five seeds (§8)
+    python scripts/sweep.py track       the answer directions, tracked (§8.5, fourth step)
 
 Never two at once — a curve mixing two changed settings has two explanations and settles
 neither.
@@ -34,6 +35,13 @@ its subspace start. The subspace is pulled back once per seed, in a process of i
 and kept beside the baseline's weights; each run aligned inside it keeps a copy with its
 results. `retake` then trains the reported ablation at the same seeds, which completes the
 reported experiment again from one job, at five seeds (§8).
+
+`track` is the job of §8.5's fourth step. Seed by seed, it trains the baseline, measuring
+its answer subspace every 500 steps and recording it; pulls `J(U_32)` back from that
+baseline's trained weights; trains a proposal aligned inside it, fixed, as the third step
+did; and then the proposal and the ablation that measure their own subspace every 500
+steps and align inside the latest. The measuring is the analyses' (`answer_tracker`), and
+the trainer calls it (`Trainer._track`).
 
 The runs land under their own timestamp, and are still comparable to the reported nine:
 a seed fixes the initialisation and the batch order, so a run here at seed 42 sees
@@ -76,6 +84,8 @@ from taskalign.analysis import (
     BATCH,
     DIRECTION,
     DIRECTION_ARMS,
+    FIXED,
+    FIXED_ARMS,
     LAYER_VARIANTS,
     PRIMARY_DIM,
     PROMPTS,
@@ -86,11 +96,13 @@ from taskalign.analysis import (
     SEEDS,
     STRENGTH_VARIANTS,
     SWEEP_SEEDS,
+    TRACKED,
     TRIAL_PROMPTS,
     Arm,
     active_seeds,
     analysis_path,
     answer_subspace,
+    answer_tracker,
     finished_timestamp,
     run_id,
 )
@@ -150,11 +162,28 @@ def retake() -> Variants:
     return ((RETAKE, Settings(), ("ablation",)),)
 
 
+def track() -> Variants:
+    """The baseline recording its subspace, a proposal fixed in it, then the two tracking it.
+
+    In the order §8.5's fourth step gives: the fixed proposal needs the baseline's trained
+    weights, and the tracked arms need nothing but their own.
+    """
+    tracked = Settings(track_subspace=PRIMARY_DIM)
+    return (
+        (TRACKED, tracked, ("baseline",)),
+        (FIXED, Settings(align_subspace=PRIMARY_DIM), FIXED_ARMS),
+        (TRACKED, tracked, ("proposal", "ablation")),
+    )
+
+
 class Sweep(NamedTuple):
-    """What one sweep changes, and the seeds it runs each change at."""
+    """What one sweep changes, the seeds it runs each change at, and, for the runs aligned
+    inside a fixed subspace, the variant whose baseline at the same seed it is taken from.
+    """
 
     variants: Callable[[], Variants]
     seeds: tuple[int, ...]
+    source: str = RETAKE
 
 
 # The variant names are the analyses' (`taskalign.analysis.experiment`): a name becomes
@@ -165,22 +194,23 @@ SWEEPS: dict[str, Sweep] = {
     "position":  Sweep(chosen_position, SEEDS),
     "direction": Sweep(direction, RETAKE_SEEDS),
     "retake":    Sweep(retake, RETAKE_SEEDS),
+    "track":     Sweep(track, RETAKE_SEEDS, TRACKED),
 }
 
 
-def subspace_path(seed: int) -> Path:
+def subspace_path(seed: int, variant: str) -> Path:
     """Where the subspace pulled back from a seed's baseline is kept: beside its weights."""
-    return cfg.runs_root / run_id("baseline", seed, RETAKE) / "subspace.pt"
+    return cfg.runs_root / run_id("baseline", seed, variant) / "subspace.pt"
 
 
-def pull_back_subspace(seed: int, width: int, prompts: int) -> None:
+def pull_back_subspace(seed: int, variant: str, width: int, prompts: int) -> None:
     """Pull back the seed's baseline's answer directions, and keep them for its runs."""
-    source = run_id("baseline", seed, RETAKE)
-    basis = answer_subspace("baseline", seed, RETAKE, width, prompts, BATCH)
+    source = run_id("baseline", seed, variant)
+    basis = answer_subspace("baseline", seed, variant, width, prompts, BATCH)
     torch.save(
         {"basis": basis, "source": f"J(U_{width}) of {source}, "
                                    f"over the first {prompts} questions of val_balanced"},
-        subspace_path(seed),
+        subspace_path(seed, variant),
     )
     print(f"subspace of width {width} pulled back from {source} over {prompts} prompts")
 
@@ -207,19 +237,24 @@ if __name__ == "__main__":
         for arm in arms
     ]
 
+    prompts = TRIAL_PROMPTS if debug else PROMPTS
+
     if args.subspace is not None:
         seed, _, settings, _ = runs[args.subspace]
-        pull_back_subspace(seed, settings.align_subspace, TRIAL_PROMPTS if debug else PROMPTS)
+        pull_back_subspace(seed, sweep.source, settings.align_subspace, prompts)
         raise SystemExit
 
     if args.only is not None:
         seed, variant, settings, arm = runs[args.only]
-        subspace = None
+        subspace = tracker = None
         if settings.align_subspace is not None:
-            subspace = Subspace(**torch.load(subspace_path(seed), weights_only=False))
+            subspace = Subspace(**torch.load(subspace_path(seed, sweep.source),
+                                             weights_only=False))
+        if settings.track_subspace is not None:
+            tracker = answer_tracker(settings.track_subspace, prompts, BATCH)
         run_training(
             arm, seed, settings.as_debug() if debug else settings,
-            timestamp=args.timestamp, variant=variant, subspace=subspace,
+            timestamp=args.timestamp, variant=variant, subspace=subspace, tracker=tracker,
         )
         raise SystemExit
 
@@ -237,12 +272,15 @@ if __name__ == "__main__":
         header = (f"Run {i + 1}/{len(runs)}: {variant} {arm} (seed {seed})  ·  weight "
                   f"{settings.align_weight}, layers {settings.layers}, "
                   f"positions {settings.positions}"
-                  + (f", subspace {settings.align_subspace}" if settings.align_subspace else ""))
+                  + (f", subspace {settings.align_subspace}" if settings.align_subspace else "")
+                  + (f", tracked subspace {settings.track_subspace} every "
+                     f"{(settings.as_debug() if debug else settings).track_every} steps"
+                     if settings.track_subspace else ""))
         if not debug and (done := finished_timestamp(variant, arm, seed)):
             print(f"\n⏭️  {header}\n    already finished under {done} — not trained again")
             continue
         print(f"\n{'=' * 79}\n▶️  {header}\n{'=' * 79}", flush=True)
-        if settings.align_subspace is not None and not subspace_path(seed).exists():
+        if settings.align_subspace is not None and not subspace_path(seed, sweep.source).exists():
             step("--subspace", i, f"pulling back the subspace for seed {seed}")
         step("--only", i, f"run {i + 1}/{len(runs)}")
 
