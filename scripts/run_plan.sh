@@ -135,9 +135,9 @@ for path in (cfg.gqa.train_questions, cfg.gqa.val_questions, cfg.gqa.testdev_que
         raise SystemExit(f"not found: {path}")
 cfg.runs_root.mkdir(parents=True, exist_ok=True)
 free = shutil.disk_usage(cfg.runs_root).free / 2**30
-# 15 runs, each keeping a checkpoint of about 6GB beside its records.
+# 15 runs, each keeping two checkpoints (the best and the latest) of about 6GB apiece.
 if free < 200:
-    raise SystemExit(f"{free:.0f}GB free under {cfg.runs_root}; the job keeps about 90GB")
+    raise SystemExit(f"{free:.0f}GB free under {cfg.runs_root}; the job keeps about 180GB")
 print(f"code {code} · checkout {cfg.snapshots_root.parent}")
 print(f"device {cfg.device} · dataset {cfg.gqa.root} · runs {cfg.runs_root} ({free:.0f}GB free)")
 EOF
@@ -171,9 +171,9 @@ PY
 context.md §8.5's fourth step: the baseline, the proposal and the
 ablation measuring J(U_32) every 500 steps while they train, the two
 aligned arms aligning inside the latest, at seeds 42-46; how hard each
-run's answer leans on layer 16, beside the third step's fixed
-proposals, how far the subspaces moved, and the rows of the step's
-readings." \
+run's answer leans on layer 16, with the third step's fixed proposals
+measured beside them; how far the subspaces moved; and the rows of the
+step's readings." \
         analyses/probe-tracking.json analyses/summarize-tracking.json \
         $(snapshots tracked)
 }
