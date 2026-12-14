@@ -144,10 +144,10 @@ cat /proc/$(cat "$(ls -t logs/run-plan-*.pid | head -1)")/cgroup   # …/app.sli
 
 **試走は `--debug` で，同じ始め方で走らせる．** 始め方のブロックのうち，`COMMIT` を試す commit に，`sh -c '…'` の中の `run_plan.sh` を `run_plan.sh --debug` に，`NAME` の末尾に `-debug` を足したものに替える．乱数種の先頭2つで，データを切り詰めて `*_debug` の名で学習し，分析は環境変数 `TASKALIGN_DEBUG=1` のもとで，試走の run だけを読んで `analyses/debug/` に書く（git に載らない）．commit も push もしない．まだ commit していないコードを試すなら，worktree にその差分を写してから走らせる．終わったら，`runs/` と `snapshots/` の `*_debug` と，`analyses/debug/` をごみ箱へ送る．
 
-**本走は，次のプロンプトを，見張り役（`claude-remote`）の Remote Control から開いたセッションに貼って始める．** `<…>` は，実装と試走を済ませたセッションが報告した commit の hash で埋める．実装と本走を二つのセッションに分けるのは，実装やプロンプトの誤りが数日の本走にそのまま入らないよう，本走の前に，本人が実装を確かめる区切りを置くためである（CLAUDE.md の提案の形 5）．
+**本走は，次のプロンプトを，見張り役（`claude-remote`）の Remote Control から開いたセッションに貼って始める．** プロンプトの commit の hash は，試走を通したもの（2026-12-14）で埋めてある．実装と本走を二つのセッションに分けるのは，実装やプロンプトの誤りが数日の本走にそのまま入らないよう，本走の前に，本人が実装を確かめる区切りを置くためである（CLAUDE.md の提案の形 5）．
 
 ```text
-研究文書 §8 の冒頭が決めた次のジョブ——§8.5 第4歩（答えを動かす方向を，学習の途中で求め直しながら整合する）——の本走を，研究室機で始めて見張ってください．実装と GPU の試走は前のセッションで済み，commit <試走を通した commit の hash> として push してあります．このセッションは，見張り役（`claude-remote`）が保つ Remote Control から開いたものです．
+研究文書 §8 の冒頭が決めた次のジョブ——§8.5 第4歩（答えを動かす方向を，学習の途中で求め直しながら整合する）——の本走を，研究室機で始めて見張ってください．実装と GPU の試走は前のセッションで済み，commit 418360e9bfe62d81aa19c9c680c0809d9c85ba27 として push してあります．このセッションは，見張り役（`claude-remote`）が保つ Remote Control から開いたものです．
 
 読むもの：
 - CLAUDE.md（とくに「記録と長い実行」）
@@ -155,11 +155,11 @@ cat /proc/$(cat "$(ls -t logs/run-plan-*.pid | head -1)")/cgroup   # …/app.sli
 - scripts/run_plan.sh の冒頭の説明
 
 すること：
-1. main の作業ツリーで一度だけ `git pull --rebase` する．`git diff <試走を通した commit の hash> HEAD -- taskalign scripts pyproject.toml` が空であることを確かめる．空でなければ，試走の後にコードが変わっているので，始めずに報告する．
+1. main の作業ツリーで一度だけ `git pull --rebase` する．`git diff 418360e9bfe62d81aa19c9c680c0809d9c85ba27 HEAD -- taskalign scripts pyproject.toml` が空であることを確かめる．空でなければ，試走の後にコードが変わっているので，始めずに報告する．
 2. conda 環境 taskalign を有効にするのと同じ呼び出しで（`source ~/miniforge3/etc/profile.d/conda.sh && conda activate taskalign && bash scripts/run_plan.sh check`），check を走らせる．落ちたら，見つからないものと，実際に在る場所を報告して止まる．
 3. `nvidia-smi` で GPU が空いているかを見る．`Driver/library version mismatch` で動かなければ，研究室機の再起動が済んでいないので，始めずに報告する（README の「次の一手を走らせる」）．ほかのジョブが使っていたら，始めずに報告する．
-4. README の「始め方」の一つ目のブロックを，COMMIT を <試走を通した commit の hash> にして，一度の呼び出しで上から順に打つ．worktree が作られ，その worktree の run_plan.sh が `systemd-run --user --scope` の中で /ops:run-job の分離の形で始まる（段の名を付けないので，check と track を走らせる）．数秒おいて，別の呼び出しで二つ目のブロックを打ち，ジョブのプロセスの cgroup が見張り役（claude-remote.service）の外（…/app.slice/run-plan-<時刻>.scope）にあることを確かめる．外になければ，`systemctl --user stop run-plan-<時刻>.scope` でジョブを scope ごと止めて報告する．`/proc/<pid>` が無ければ systemd-run が始められなかったので，`systemd-run --user --scope true` を前面で打って誤りを読み，報告する．
-5. ログの冒頭の `━━` の行が <試走を通した commit の hash> の先頭7桁と worktree を名乗ることと，最初の run（tracked baseline，乱数種 42）が学習を始め，その run の `log.txt` に `🧭 Subspace measured at step 1` の行が出たことを確かめ，始めた時刻，worktree とログの在処，track の段が終わる見込みを報告する．
+4. README の「始め方」の一つ目のブロックを，COMMIT を 418360e9bfe62d81aa19c9c680c0809d9c85ba27 にして，一度の呼び出しで上から順に打つ．worktree が作られ，その worktree の run_plan.sh が `systemd-run --user --scope` の中で /ops:run-job の分離の形で始まる（段の名を付けないので，check と track を走らせる）．数秒おいて，別の呼び出しで二つ目のブロックを打ち，ジョブのプロセスの cgroup が見張り役（claude-remote.service）の外（…/app.slice/run-plan-<時刻>.scope）にあることを確かめる．外になければ，`systemctl --user stop run-plan-<時刻>.scope` でジョブを scope ごと止めて報告する．`/proc/<pid>` が無ければ systemd-run が始められなかったので，`systemd-run --user --scope true` を前面で打って誤りを読み，報告する．
+5. ログの冒頭の `━━` の行が 418360e9bfe62d81aa19c9c680c0809d9c85ba27 の先頭7桁と worktree を名乗ることと，最初の run（tracked baseline，乱数種 42）が学習を始め，その run の `log.txt` に `🧭 Subspace measured at step 1` の行が出たことを確かめ，始めた時刻，worktree とログの在処，track の段が終わる見込みを報告する．
 6. /ops:run-job の手順2の待ちで見張る．区切り（乱数種一組の完了，段の完了，記録と push の完了，異常停止）ごとにスマホへ通知する．Remote Control が繋ぎ直した後は見張りの待ちが消えているので，本人から一言届いたら，/ops:check-job でログから様子を取り戻し，待ちを起こし直す．
 
 守ること：
