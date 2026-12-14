@@ -33,7 +33,7 @@ import argparse
 import os
 import re
 from collections.abc import Iterator, Sequence
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager, nullcontext
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
@@ -92,6 +92,7 @@ __all__ = [
     "run_id",
     "run_ids",
     "tracked_subspaces",
+    "tracking_reads",
     "trained_model",
     "training_batches",
     "training_duration",
@@ -176,9 +177,9 @@ def outside_trial() -> Iterator[None]:
     """Read the runs a real job trained, even inside a trial (`cfg.debug`).
 
     For the runs a job reads and does not train — §8.5's fourth step reads the third
-    step's fixed proposals. A trial has no `*_debug` stand-in for them, and the stand-in
-    would not be the point: that these very runs can be read is what the trial has to
-    prove before the job is committed to days. They are only read.
+    step's fixed proposals. A trial has no `*_debug` stand-in for them, and a stand-in
+    would miss the point: the trial is there to show that the analyses read these very
+    runs before the job spends days training. They are only read.
     """
     trial = os.environ.pop("TASKALIGN_DEBUG", None)
     try:
@@ -186,6 +187,16 @@ def outside_trial() -> Iterator[None]:
     finally:
         if trial is not None:
             os.environ["TASKALIGN_DEBUG"] = trial
+
+
+def tracking_reads(variant: str) -> AbstractContextManager[None]:
+    """How §8.5's fourth step reads a variant's runs.
+
+    The third step's fixed proposals (`DIRECTION`) are read as that job left them, even
+    in a trial (`outside_trial`). The step's own runs are read as usual: a trial's
+    `*_debug` runs in a trial, the job's in the job.
+    """
+    return outside_trial() if variant == DIRECTION else nullcontext()
 
 
 def chosen_runs(description: str | None, reported: RunSet = REPORTED_RUNS) -> RunSet:

@@ -35,7 +35,6 @@ over one measurement apiece, as a trial measures a handful.
 from __future__ import annotations
 
 from collections.abc import Callable
-from contextlib import AbstractContextManager, nullcontext
 from statistics import fmean
 from typing import Any
 
@@ -48,12 +47,12 @@ from taskalign.analysis import (
     PairedDifference,
     analysis_path,
     outcome,
-    outside_trial,
     paired_difference,
     reported_accuracy,
     run_id,
     summarize,
     tracked_subspaces,
+    tracking_reads,
 )
 from taskalign.config import cfg
 from taskalign.utils import load_json, save_json
@@ -102,11 +101,6 @@ def variant_and_arm(name: str) -> tuple[str, str]:
     """The run a name in `probe_tracking.py`'s file stands for: `<variant>_<arm>`."""
     variant, arm = name.split("_", 1)
     return variant, arm
-
-
-def reading(variant: str) -> AbstractContextManager[None]:
-    """Where a variant's runs are read: the third step's from its job, even in a trial."""
-    return outside_trial() if variant == DIRECTION else nullcontext()
 
 
 def side(d: PairedDifference) -> str:
@@ -160,7 +154,7 @@ if __name__ == "__main__":
     for key, filed in measured["run_ids"].items():
         name, seed = key.split("/")
         variant, arm = variant_and_arm(name)
-        with reading(variant):
+        with tracking_reads(variant):
             now = run_id(arm, int(seed), variant)
         if now != filed:
             raise SystemExit(f"{MEASURED.name} measured {filed}, and the run finished now is "
@@ -176,7 +170,7 @@ if __name__ == "__main__":
 
     def accuracy_of(name: str, seed: int) -> float:
         variant, arm = variant_and_arm(name)
-        with reading(variant):
+        with tracking_reads(variant):
             return reported_accuracy(arm, seed, variant)
 
     accuracy = compared(by_run(accuracy_of), tuple(DIFFERENCES))
@@ -229,7 +223,7 @@ if __name__ == "__main__":
     }
 
     print(f"seeds {seeds} · baseline, proposal and ablation tracking J(U_{PRIMARY_DIM}), "
-          f"and a proposal fixed in the baseline's\n")
+          f"and the third step's proposal fixed in its baseline's\n")
     for m in DIMS:
         read = sensitivity[str(m)]
         mark = "  ← the width the rows are read at" if m == PRIMARY_DIM else ""

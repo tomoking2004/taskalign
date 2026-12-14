@@ -29,14 +29,13 @@ records, so nothing here needs it; `summarize_tracking.py` reads both and names 
 Under $TASKALIGN_DEBUG (a trial, `cfg.debug`) it reads the `*_debug` runs the trial
 trained, at its seeds, over the shortest prefix of prompts, and files under
 `analyses/debug/`. There is no `*_debug` fixed proposal, so a trial reads the third step's
-own at those seeds (`outside_trial`): whether those very runs — their weights and the
-subspace each kept — can be read is the one thing the job does not train, and so the one
-thing only a trial can prove before the job is committed to days. They are only read.
+own at those seeds (`tracking_reads`). `run_plan.sh` makes sure before training that their
+weights and subspaces are there; the trial shows that this script measures those very
+runs. They are only read.
 """
 
 from __future__ import annotations
 
-from contextlib import AbstractContextManager, nullcontext
 from itertools import combinations
 from statistics import fmean
 from typing import Any
@@ -65,11 +64,11 @@ from taskalign.analysis import (
     jacobian_batches,
     load_for_jacobian,
     output_basis,
-    outside_trial,
     require_checkpoints,
     run_id,
     sensitivities,
     tracked_subspaces,
+    tracking_reads,
 )
 from taskalign.config import cfg
 from taskalign.models import SmolVLMProcessor
@@ -92,18 +91,13 @@ PROMPTED = TRIAL_PROMPTS if cfg.debug else PROMPTS
 OUT_PATH = analysis_path(__file__)
 
 
-def reading(variant: str) -> AbstractContextManager[None]:
-    """Where a variant's runs are read: the third step's from its job, even in a trial."""
-    return outside_trial() if variant == DIRECTION else nullcontext()
-
-
 if __name__ == "__main__":
     for variant, arms in GROUPS:
-        with reading(variant):
+        with tracking_reads(variant):
             require_checkpoints(SEEDS, variant, arms=arms)
     layers = set()
     for variant, arm in RUNS.values():
-        with reading(variant):
+        with tracking_reads(variant):
             layers |= {constrained_layer(arm, seed, variant)[0] for seed in SEEDS}
     if len(layers) != 1:
         raise SystemExit(f"The runs constrained different layers ({sorted(layers)}).")
@@ -120,7 +114,7 @@ if __name__ == "__main__":
     results: dict[str, dict[str, Any]] = {name: {} for name in RUNS}
     for seed in SEEDS:
         for name, (variant, arm) in RUNS.items():
-            with reading(variant):
+            with tracking_reads(variant):
                 vlm, weight, source = load_for_jacobian(arm, seed, layer, cfg.device, variant)
             span = output_basis(weight, answer_rows, max(DIMS))
             per_prompt, _ = sensitivities(vlm, batches, span, ())
@@ -134,7 +128,7 @@ if __name__ == "__main__":
                   + "  ".join(f"m={m} {per_prompt[:, :m].mean().item():.4f}" for m in DIMS))
 
     # ── where each subspace ended up ─────────────────────────────────────────
-    with reading(DIRECTION):
+    with tracking_reads(DIRECTION):
         fixed = {seed: align_subspace("proposal", seed, DIRECTION) for seed in SEEDS}
         widths = {basis.size(1) for basis in fixed.values()}
         if widths != {PRIMARY_DIM}:
@@ -173,7 +167,7 @@ if __name__ == "__main__":
 
     run_ids = {}
     for name, (variant, arm) in RUNS.items():
-        with reading(variant):
+        with tracking_reads(variant):
             run_ids |= {f"{name}/{seed}": run_id(arm, seed, variant) for seed in SEEDS}
     save_json({
         "run_ids": run_ids,
