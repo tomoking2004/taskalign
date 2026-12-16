@@ -97,6 +97,7 @@ tmp/ は git の外にあり，どこにも控えが無い．置いてよいの�
 ## 記録と長い実行は，自作のスキルに従う
 
 - スキルは [tomoking2004/claude-plugins](https://github.com/tomoking2004/claude-plugins) のプラグインとして導入してあり，セッションの開始時に読み込まれる（セッション中に更新したら /reload-plugins で読み直す）．リポジトリに写しは置かない．定義を直す先は常にあちらである．
+- **どの機でも，公開されている全プラグインを最新で使う．** [.claude/settings.json](.claude/settings.json) が，あちらをマーケットプレイス `tomoking2004` として `autoUpdate: true` 付きで宣言し（`extraKnownMarketplaces`），全プラグインを `enabledPlugins` で有効にする．フォルダを信頼すれば，マーケットプレイスは自動で登録され，以後は背景で更新される．ただし有効にするだけでは導入されない——新しい機では，下の同期フックを置くか，一度 `claude plugin install <name>@tomoking2004 --scope user` で全部を導入する．あちらでプラグインを足し減らししたら，`enabledPlugins` も揃える．クラウドのセッションはこの宣言を読まないので，claude.ai の設定（claude.ai/customize/plugins）にマーケットプレイスを足す．本人の指示（2026-12-16）である．
 - **導入済みのプラグインは常に最新にし，tomoking2004 の分は公開されているものと揃える．** ユーザー設定（`~/.claude/settings.json`）の SessionStart と UserPromptSubmit のフックが，1時間に1回まで `~/.claude/hooks/sync_plugins.py` を走らせる．公開元を取り直し，公開されていて未導入のものを導入し，公開されなくなったものを外し（`enabledPlugins` に残った名前も消す），古いものを更新する．何か変えたときだけ知らせるので，知らされたら本人に /reload-plugins を勧める．フックとスクリプトは機ごとの `~/.claude` にあり，git に載らない——研究室機に置いた（2026-12-05）．ノートPCで開いたセッションに無ければ，同じものを置く．本人の指示（2026-12-05）である．
 - 記録は /capstone:commit-changes で行い，メッセージはその基準と走査で書く．
 - **このリポジトリでは，コミットは常に許可されていて，承認を待たない．** 作業が区切りに来たら，頼まれなくてもコミットしてよい．メッセージの全文と走査の証跡はコミットの後に報告する．/capstone:commit-changes の「承認を得てからコミットする」に優先する，本人の指示（2026-12-05）である．

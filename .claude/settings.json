@@ -1,4 +1,5 @@
 {
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "env": {
     "PYTHONDONTWRITEBYTECODE": "1"
   },
@@ -39,5 +40,30 @@
         ]
       }
     ]
+  },
+  "extraKnownMarketplaces": {
+    "tomoking2004": {
+      "source": {
+        "source": "github",
+        "repo": "tomoking2004/claude-plugins"
+      },
+      "autoUpdate": true
+    }
+  },
+  "enabledPlugins": {
+    "blueprint@tomoking2004": true,
+    "refine@tomoking2004": true,
+    "capstone@tomoking2004": true,
+    "assignment@tomoking2004": true,
+    "ops@tomoking2004": true,
+    "forge@tomoking2004": true,
+    "theater@tomoking2004": true,
+    "fox@tomoking2004": true,
+    "finch@tomoking2004": true,
+    "baton@tomoking2004": true,
+    "crew@tomoking2004": true,
+    "ledger@tomoking2004": true,
+    "heal@tomoking2004": true,
+    "issue@tomoking2004": true
   }
 }
