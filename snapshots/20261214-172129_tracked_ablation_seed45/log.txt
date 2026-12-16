@@ -1,0 +1,244 @@
+2026-12-16 05:01:07 | INFO     | Dropped 884 samples without 2+ task-signature siblings.
+2026-12-16 05:01:18 | INFO     | 🖥️  Environment
+2026-12-16 05:01:18 | INFO     |  ────────────────────────────────────────────────────────────────────────────────
+2026-12-16 05:01:18 | INFO     |  ├─ OS                              : Ubuntu 26.04.1 LTS
+2026-12-16 05:01:18 | INFO     |  ├─ CPU                             : Intel(R) Core(TM) Ultra 7 265K
+2026-12-16 05:01:18 | INFO     |  ├─ CPU cores                       : 20
+2026-12-16 05:01:18 | INFO     |  ├─ RAM                             : 65.51 GB
+2026-12-16 05:01:18 | INFO     |  ├─ Disk                            : 719.37 / 2013.99 GB free
+2026-12-16 05:01:18 | INFO     |  ├─ GPU                             : cuda:0 NVIDIA GeForce RTX 5090
+2026-12-16 05:01:18 | INFO     |  ├─ VRAM                            : 33.67 GB
+2026-12-16 05:01:18 | INFO     |  ├─ CUDA                            : 13.2
+2026-12-16 05:01:18 | INFO     |  ├─ cuDNN                           : 92000
+2026-12-16 05:01:18 | INFO     |  ├─ Python                          : 3.12.16
+2026-12-16 05:01:18 | INFO     |  ├─ PyTorch                         : 2.13.0+cu132
+2026-12-16 05:01:18 | INFO     |  ├─ torchvision                     : 0.28.0+cu132
+2026-12-16 05:01:18 | INFO     |  ├─ transformers                    : 5.24.1
+2026-12-16 05:01:18 | INFO     |  ├─ train4all                       : 0.12.0
+2026-12-16 05:01:18 | INFO     |  ├─ schedulefree                    : 1.4.1
+2026-12-16 05:01:18 | INFO     |  └─ flash-attn                      : 2.8.3.post2
+2026-12-16 05:01:18 | INFO     | 
+2026-12-16 05:01:18 | INFO     | ⚙️  Configuration
+2026-12-16 05:01:18 | INFO     |  ────────────────────────────────────────────────────────────────────────────────
+2026-12-16 05:01:18 | INFO     |  ├─ num_epochs                      : 1
+2026-12-16 05:01:18 | INFO     |  ├─ batch_size                      : 32
+2026-12-16 05:01:18 | INFO     |  ├─ learning_rate                   : 1e-5
+2026-12-16 05:01:18 | INFO     |  ├─ max_grad_norm                   : 1.0000
+2026-12-16 05:01:18 | INFO     |  ├─ monitor                         : accuracy
+2026-12-16 05:01:18 | INFO     |  ├─ monitor_mode                    : max
+2026-12-16 05:01:18 | INFO     |  ├─ seed                            : 45
+2026-12-16 05:01:18 | INFO     |  ├─ device                          : cuda
+2026-12-16 05:01:18 | INFO     |  ├─ arm                             : ablation
+2026-12-16 05:01:18 | INFO     |  ├─ align_weight                    : 0.1000
+2026-12-16 05:01:18 | INFO     |  ├─ init_scale                      : 14.2857
+2026-12-16 05:01:18 | INFO     |  └─ track_every                     : 500
+2026-12-16 05:01:18 | INFO     | 
+2026-12-16 05:01:18 | INFO     | 🧠 Model
+2026-12-16 05:01:18 | INFO     |  ────────────────────────────────────────────────────────────────────────────────
+2026-12-16 05:01:18 | INFO     |  ├─ vlm                             : 507,482,304 params
+2026-12-16 05:01:18 | INFO     |  └─ logit_scale                     : 1 params
+2026-12-16 05:01:18 | INFO     | 
+2026-12-16 05:01:18 | INFO     | ⚡ Optimization
+2026-12-16 05:01:18 | INFO     |  ────────────────────────────────────────────────────────────────────────────────
+2026-12-16 05:01:18 | INFO     |  ├─ Optimizer                       : RAdamScheduleFree
+2026-12-16 05:01:18 | INFO     |  └─ Scheduler                       : -
+2026-12-16 05:01:18 | INFO     | 
+2026-12-16 05:01:18 | INFO     | 📋 Status
+2026-12-16 05:01:18 | INFO     |  ────────────────────────────────────────────────────────────────────────────────
+2026-12-16 05:01:18 | INFO     |  ├─ Completed epochs                : 0
+2026-12-16 05:01:18 | INFO     |  ├─ Best val accuracy               : -
+2026-12-16 05:01:18 | INFO     |  ├─ Stagnant epochs                 : 0
+2026-12-16 05:01:18 | INFO     |  └─ Last epoch metrics              : -
+2026-12-16 05:01:18 | INFO     | 
+2026-12-16 05:01:18 | INFO     | 🗓️  Schedule
+2026-12-16 05:01:18 | INFO     |  ────────────────────────────────────────────────────────────────────────────────
+2026-12-16 05:01:18 | INFO     |  ├─ train                           : training
+2026-12-16 05:01:18 | INFO     |  ├─ train_eval                      : eval
+2026-12-16 05:01:18 | INFO     |  └─ val                             : eval
+2026-12-16 05:01:18 | INFO     | 
+2026-12-16 05:01:18 | INFO     | 🌐 Dashboard: http://127.0.0.1:39141/dashboard.html
+2026-12-16 05:01:18 | INFO     | 
+2026-12-16 05:01:18 | INFO     | 
+2026-12-16 05:01:18 | INFO     | 🚀 Training started at 2026-12-16 05:01:18
+2026-12-16 05:01:18 | INFO     | 
+2026-12-16 05:01:18 | INFO     | 
+2026-12-16 05:01:18 | INFO     | ── Epoch 1 / 1
+2026-12-16 05:01:18 | INFO     | 
+2026-12-16 05:01:35 | INFO     | 🧭 Subspace measured at step 1 in 13.9s, peak memory 7.6GB
+2026-12-16 05:05:03 | INFO     | 🧭 Subspace measured at step 501 in 21.5s, mean principal cosine with the last 0.4794, peak memory 11.3GB
+2026-12-16 05:08:18 | INFO     | 🧭 Subspace measured at step 1001 in 8.4s, mean principal cosine with the last 0.9299, peak memory 11.3GB
+2026-12-16 05:11:33 | INFO     | 🧭 Subspace measured at step 1501 in 8.5s, mean principal cosine with the last 0.9687, peak memory 11.3GB
+2026-12-16 05:14:47 | INFO     | 🧭 Subspace measured at step 2001 in 8.5s, mean principal cosine with the last 0.9738, peak memory 11.3GB
+2026-12-16 05:18:02 | INFO     | 🧭 Subspace measured at step 2501 in 8.4s, mean principal cosine with the last 0.9759, peak memory 11.3GB
+2026-12-16 05:21:17 | INFO     | 🧭 Subspace measured at step 3001 in 9.5s, mean principal cosine with the last 0.9807, peak memory 11.3GB
+2026-12-16 05:24:32 | INFO     | 🧭 Subspace measured at step 3501 in 8.7s, mean principal cosine with the last 0.9811, peak memory 11.3GB
+2026-12-16 05:27:46 | INFO     | 🧭 Subspace measured at step 4001 in 8.4s, mean principal cosine with the last 0.9899, peak memory 11.3GB
+2026-12-16 05:31:01 | INFO     | 🧭 Subspace measured at step 4501 in 8.9s, mean principal cosine with the last 0.9910, peak memory 11.3GB
+2026-12-16 05:34:17 | INFO     | 🧭 Subspace measured at step 5001 in 9.2s, mean principal cosine with the last 0.9913, peak memory 11.3GB
+2026-12-16 05:37:40 | INFO     | 🧭 Subspace measured at step 5501 in 17.0s, mean principal cosine with the last 0.9942, peak memory 11.3GB
+2026-12-16 05:40:55 | INFO     | 🧭 Subspace measured at step 6001 in 8.6s, mean principal cosine with the last 0.9938, peak memory 11.3GB
+2026-12-16 05:44:12 | INFO     | 🧭 Subspace measured at step 6501 in 11.0s, mean principal cosine with the last 0.9958, peak memory 11.3GB
+2026-12-16 05:47:26 | INFO     | 🧭 Subspace measured at step 7001 in 8.4s, mean principal cosine with the last 0.9961, peak memory 11.3GB
+2026-12-16 05:50:43 | INFO     | 🧭 Subspace measured at step 7501 in 10.3s, mean principal cosine with the last 0.9958, peak memory 11.3GB
+2026-12-16 05:53:57 | INFO     | 🧭 Subspace measured at step 8001 in 8.5s, mean principal cosine with the last 0.9968, peak memory 11.3GB
+2026-12-16 05:57:18 | INFO     | 🧭 Subspace measured at step 8501 in 14.1s, mean principal cosine with the last 0.9975, peak memory 11.3GB
+2026-12-16 06:00:32 | INFO     | 🧭 Subspace measured at step 9001 in 8.7s, mean principal cosine with the last 0.9979, peak memory 11.3GB
+2026-12-16 06:03:47 | INFO     | 🧭 Subspace measured at step 9501 in 8.4s, mean principal cosine with the last 0.9976, peak memory 11.3GB
+2026-12-16 06:07:05 | INFO     | 🧭 Subspace measured at step 10001 in 12.1s, mean principal cosine with the last 0.9984, peak memory 11.3GB
+2026-12-16 06:10:20 | INFO     | 🧭 Subspace measured at step 10501 in 8.4s, mean principal cosine with the last 0.9981, peak memory 11.3GB
+2026-12-16 06:13:34 | INFO     | 🧭 Subspace measured at step 11001 in 8.7s, mean principal cosine with the last 0.9984, peak memory 11.3GB
+2026-12-16 06:16:53 | INFO     | 🧭 Subspace measured at step 11501 in 12.6s, mean principal cosine with the last 0.9986, peak memory 11.3GB
+2026-12-16 06:20:12 | INFO     | 🧭 Subspace measured at step 12001 in 12.9s, mean principal cosine with the last 0.9987, peak memory 11.3GB
+2026-12-16 06:23:26 | INFO     | 🧭 Subspace measured at step 12501 in 8.5s, mean principal cosine with the last 0.9988, peak memory 11.3GB
+2026-12-16 06:26:43 | INFO     | 🧭 Subspace measured at step 13001 in 10.1s, mean principal cosine with the last 0.9988, peak memory 11.3GB
+2026-12-16 06:30:00 | INFO     | 🧭 Subspace measured at step 13501 in 10.8s, mean principal cosine with the last 0.9989, peak memory 11.3GB
+2026-12-16 06:33:14 | INFO     | 🧭 Subspace measured at step 14001 in 8.6s, mean principal cosine with the last 0.9989, peak memory 11.3GB
+2026-12-16 06:36:29 | INFO     | 🧭 Subspace measured at step 14501 in 8.5s, mean principal cosine with the last 0.9990, peak memory 11.3GB
+2026-12-16 06:39:43 | INFO     | 🧭 Subspace measured at step 15001 in 8.6s, mean principal cosine with the last 0.9991, peak memory 11.3GB
+2026-12-16 06:43:01 | INFO     | 🧭 Subspace measured at step 15501 in 11.5s, mean principal cosine with the last 0.9992, peak memory 11.3GB
+2026-12-16 06:46:16 | INFO     | 🧭 Subspace measured at step 16001 in 8.5s, mean principal cosine with the last 0.9992, peak memory 11.3GB
+2026-12-16 06:49:35 | INFO     | 🧭 Subspace measured at step 16501 in 12.8s, mean principal cosine with the last 0.9991, peak memory 11.3GB
+2026-12-16 06:52:49 | INFO     | 🧭 Subspace measured at step 17001 in 8.5s, mean principal cosine with the last 0.9993, peak memory 11.3GB
+2026-12-16 06:56:04 | INFO     | 🧭 Subspace measured at step 17501 in 8.4s, mean principal cosine with the last 0.9993, peak memory 11.3GB
+2026-12-16 06:59:18 | INFO     | 🧭 Subspace measured at step 18001 in 8.4s, mean principal cosine with the last 0.9993, peak memory 11.3GB
+2026-12-16 07:02:37 | INFO     | 🧭 Subspace measured at step 18501 in 12.9s, mean principal cosine with the last 0.9993, peak memory 11.3GB
+2026-12-16 07:05:56 | INFO     | 🧭 Subspace measured at step 19001 in 12.8s, mean principal cosine with the last 0.9995, peak memory 11.3GB
+2026-12-16 07:09:15 | INFO     | 🧭 Subspace measured at step 19501 in 12.8s, mean principal cosine with the last 0.9994, peak memory 11.3GB
+2026-12-16 07:12:29 | INFO     | 🧭 Subspace measured at step 20001 in 8.4s, mean principal cosine with the last 0.9995, peak memory 11.3GB
+2026-12-16 07:15:44 | INFO     | 🧭 Subspace measured at step 20501 in 8.4s, mean principal cosine with the last 0.9995, peak memory 11.3GB
+2026-12-16 07:18:58 | INFO     | 🧭 Subspace measured at step 21001 in 8.4s, mean principal cosine with the last 0.9995, peak memory 11.3GB
+2026-12-16 07:22:13 | INFO     | 🧭 Subspace measured at step 21501 in 8.5s, mean principal cosine with the last 0.9996, peak memory 11.3GB
+2026-12-16 07:25:27 | INFO     | 🧭 Subspace measured at step 22001 in 8.5s, mean principal cosine with the last 0.9996, peak memory 11.3GB
+2026-12-16 07:28:43 | INFO     | 🧭 Subspace measured at step 22501 in 9.4s, mean principal cosine with the last 0.9996, peak memory 11.3GB
+2026-12-16 07:31:57 | INFO     | 🧭 Subspace measured at step 23001 in 8.5s, mean principal cosine with the last 0.9996, peak memory 11.3GB
+2026-12-16 07:35:12 | INFO     | 🧭 Subspace measured at step 23501 in 8.5s, mean principal cosine with the last 0.9996, peak memory 11.3GB
+2026-12-16 07:38:26 | INFO     | 🧭 Subspace measured at step 24001 in 8.4s, mean principal cosine with the last 0.9997, peak memory 11.3GB
+2026-12-16 07:41:43 | INFO     | 🧭 Subspace measured at step 24501 in 10.9s, mean principal cosine with the last 0.9996, peak memory 11.3GB
+2026-12-16 07:45:00 | INFO     | 🧭 Subspace measured at step 25001 in 10.4s, mean principal cosine with the last 0.9996, peak memory 11.3GB
+2026-12-16 07:48:14 | INFO     | 🧭 Subspace measured at step 25501 in 8.5s, mean principal cosine with the last 0.9997, peak memory 11.3GB
+2026-12-16 07:51:32 | INFO     | 🧭 Subspace measured at step 26001 in 12.1s, mean principal cosine with the last 0.9997, peak memory 11.3GB
+2026-12-16 07:54:47 | INFO     | 🧭 Subspace measured at step 26501 in 8.6s, mean principal cosine with the last 0.9997, peak memory 11.3GB
+2026-12-16 07:58:02 | INFO     | 🧭 Subspace measured at step 27001 in 8.7s, mean principal cosine with the last 0.9997, peak memory 11.3GB
+2026-12-16 08:01:17 | INFO     | 🧭 Subspace measured at step 27501 in 9.3s, mean principal cosine with the last 0.9997, peak memory 11.3GB
+2026-12-16 08:04:32 | INFO     | 🧭 Subspace measured at step 28001 in 8.4s, mean principal cosine with the last 0.9997, peak memory 11.3GB
+2026-12-16 08:07:49 | INFO     | 🧭 Subspace measured at step 28501 in 11.9s, mean principal cosine with the last 0.9998, peak memory 11.3GB
+2026-12-16 08:11:05 | INFO     | 🧭 Subspace measured at step 29001 in 9.0s, mean principal cosine with the last 0.9998, peak memory 11.3GB
+2026-12-16 08:13:49 | INFO     | 📊 Train
+2026-12-16 08:13:49 | INFO     |  ────────────────────────────────────────────────────────────────────────────────
+2026-12-16 08:13:49 | INFO     |  ├─ loss                            : 0.4142
+2026-12-16 08:13:49 | INFO     |  ├─ lm_loss                         : 0.0707
+2026-12-16 08:13:49 | INFO     |  ├─ align_loss                      : 3.4350
+2026-12-16 08:13:49 | INFO     |  ├─ temperature                     : 0.0708
+2026-12-16 08:13:49 | INFO     |  ├─ intra_sim                       : 0.9943
+2026-12-16 08:13:49 | INFO     |  ├─ inter_sim                       : 0.9898
+2026-12-16 08:13:49 | INFO     |  ├─ separation                      : 0.0045
+2026-12-16 08:13:49 | INFO     |  └─ separation_d                    : 1.1679
+2026-12-16 08:13:49 | INFO     | 
+2026-12-16 08:14:04 | INFO     | 📊 Train_eval
+2026-12-16 08:14:04 | INFO     |  ────────────────────────────────────────────────────────────────────────────────
+2026-12-16 08:14:04 | INFO     |  ├─ loss                            : 0.7774
+2026-12-16 08:14:04 | INFO     |  ├─ lm_loss                         : 0.4340
+2026-12-16 08:14:04 | INFO     |  ├─ align_loss                      : 3.4339
+2026-12-16 08:14:04 | INFO     |  ├─ temperature                     : 0.0711
+2026-12-16 08:14:04 | INFO     |  ├─ intra_sim                       : 0.9923
+2026-12-16 08:14:04 | INFO     |  ├─ inter_sim                       : 0.9904
+2026-12-16 08:14:04 | INFO     |  ├─ separation                      : 0.0019
+2026-12-16 08:14:04 | INFO     |  ├─ separation_d                    : 0.5736
+2026-12-16 08:14:04 | INFO     |  └─ accuracy                        : 0.6546
+2026-12-16 08:14:04 | INFO     | 
+2026-12-16 08:14:20 | INFO     | 📊 Val
+2026-12-16 08:14:20 | INFO     |  ────────────────────────────────────────────────────────────────────────────────
+2026-12-16 08:14:20 | INFO     |  ├─ loss                            : 0.8196
+2026-12-16 08:14:20 | INFO     |  ├─ lm_loss                         : 0.4760
+2026-12-16 08:14:20 | INFO     |  ├─ align_loss                      : 3.4355
+2026-12-16 08:14:20 | INFO     |  ├─ temperature                     : 0.0711
+2026-12-16 08:14:20 | INFO     |  ├─ intra_sim                       : 0.9920
+2026-12-16 08:14:20 | INFO     |  ├─ inter_sim                       : 0.9901
+2026-12-16 08:14:20 | INFO     |  ├─ separation                      : 0.0019
+2026-12-16 08:14:20 | INFO     |  ├─ separation_d                    : 0.5558
+2026-12-16 08:14:20 | INFO     |  └─ accuracy                        : 0.6154
+2026-12-16 08:14:20 | INFO     | 
+2026-12-16 08:14:23 | INFO     | 💾 Latest checkpoint saved: latest.pth
+2026-12-16 08:14:24 | INFO     | 🏆 Best checkpoint saved: best.pth
+2026-12-16 08:14:24 | INFO     | 📈 Epoch-level metric curves saved.
+2026-12-16 08:14:24 | INFO     | 📄 Epoch-level metrics exported: epoch_metrics.json
+2026-12-16 08:14:25 | INFO     | 📈 Step-level metric curves saved.
+2026-12-16 08:14:25 | INFO     | 📄 Step-level metrics exported: step_metrics.json
+2026-12-16 08:14:25 | INFO     | 
+2026-12-16 08:14:31 | INFO     | 
+2026-12-16 08:14:31 | INFO     | ✅ Training completed. Duration: 3:13:06
+2026-12-16 08:14:31 | INFO     | 
+2026-12-16 08:14:36 | INFO     | 
+2026-12-16 08:14:36 | INFO     | 🏆 Loading best weights ...
+2026-12-16 08:14:36 | INFO     |  ────────────────────────────────────────────────────────────────────────────────
+2026-12-16 08:14:40 | INFO     |  ├─ vlm                             : weights loaded
+2026-12-16 08:14:40 | INFO     |  ├─ logit_scale                     : weights loaded
+2026-12-16 08:14:40 | INFO     |  └─ extras                          : restored
+2026-12-16 08:14:40 | INFO     | 
+2026-12-16 08:14:40 | INFO     | 
+2026-12-16 08:14:40 | INFO     | ── Testdev Epoch
+2026-12-16 08:14:40 | INFO     | 
+2026-12-16 08:16:10 | INFO     | 📋 official_gqa
+2026-12-16 08:16:10 | INFO     |  ────────────────────────────────────────────────────────────────────────────────
+2026-12-16 08:16:10 | INFO     |  ├─ binary                          : 70.9700
+2026-12-16 08:16:10 | INFO     |  ├─ open                            : 39.3200
+2026-12-16 08:16:10 | INFO     |  ├─ accuracy                        : 53.8500
+2026-12-16 08:16:10 | INFO     |  ├─ distribution                    : 1.9600
+2026-12-16 08:16:10 | INFO     |  ├─ scored                          : 12578.0000
+2026-12-16 08:16:10 | INFO     |  ├─ skipped                         : 0.0000
+2026-12-16 08:16:10 | INFO     |  └─ accuracy_per
+2026-12-16 08:16:10 | INFO     |     ├─ structural_type
+2026-12-16 08:16:10 | INFO     |     │  ├─ choose                    : 76.0900
+2026-12-16 08:16:10 | INFO     |     │  ├─ compare                   : 56.3700
+2026-12-16 08:16:10 | INFO     |     │  ├─ logical                   : 68.6100
+2026-12-16 08:16:10 | INFO     |     │  ├─ query                     : 39.3200
+2026-12-16 08:16:10 | INFO     |     │  └─ verify                    : 74.1100
+2026-12-16 08:16:10 | INFO     |     ├─ semantic_type
+2026-12-16 08:16:10 | INFO     |     │  ├─ attr                      : 61.6100
+2026-12-16 08:16:10 | INFO     |     │  ├─ cat                       : 44.4700
+2026-12-16 08:16:10 | INFO     |     │  ├─ global                    : 45.2200
+2026-12-16 08:16:10 | INFO     |     │  ├─ obj                       : 76.7400
+2026-12-16 08:16:10 | INFO     |     │  └─ rel                       : 45.2000
+2026-12-16 08:16:10 | INFO     |     ├─ steps_number
+2026-12-16 08:16:10 | INFO     |     │  ├─ 1                         : 70.0400
+2026-12-16 08:16:10 | INFO     |     │  ├─ 2                         : 47.4900
+2026-12-16 08:16:10 | INFO     |     │  ├─ 3                         : 57.9000
+2026-12-16 08:16:10 | INFO     |     │  ├─ 4                         : 64.0600
+2026-12-16 08:16:10 | INFO     |     │  ├─ 5                         : 64.9600
+2026-12-16 08:16:10 | INFO     |     │  ├─ 6                         : 82.9300
+2026-12-16 08:16:10 | INFO     |     │  ├─ 7                         : 100.0000
+2026-12-16 08:16:10 | INFO     |     │  ├─ 8                         : 100.0000
+2026-12-16 08:16:10 | INFO     |     │  └─ 9                         : 100.0000
+2026-12-16 08:16:10 | INFO     |     └─ words_number
+2026-12-16 08:16:10 | INFO     |        ├─ 3                         : 34.4400
+2026-12-16 08:16:10 | INFO     |        ├─ 4                         : 45.7100
+2026-12-16 08:16:10 | INFO     |        ├─ 5                         : 41.0100
+2026-12-16 08:16:10 | INFO     |        ├─ 6                         : 50.1900
+2026-12-16 08:16:10 | INFO     |        ├─ 7                         : 54.6300
+2026-12-16 08:16:10 | INFO     |        ├─ 8                         : 57.3800
+2026-12-16 08:16:10 | INFO     |        ├─ 9                         : 57.4600
+2026-12-16 08:16:10 | INFO     |        ├─ 10                        : 59.0900
+2026-12-16 08:16:10 | INFO     |        ├─ 11                        : 54.3300
+2026-12-16 08:16:10 | INFO     |        ├─ 12                        : 62.2300
+2026-12-16 08:16:10 | INFO     |        ├─ 13                        : 58.2300
+2026-12-16 08:16:10 | INFO     |        ├─ 14                        : 62.3200
+2026-12-16 08:16:10 | INFO     |        ├─ 15                        : 63.2900
+2026-12-16 08:16:10 | INFO     |        ├─ 16                        : 60.6800
+2026-12-16 08:16:10 | INFO     |        ├─ 17                        : 59.5700
+2026-12-16 08:16:10 | INFO     |        ├─ 18                        : 61.8400
+2026-12-16 08:16:10 | INFO     |        ├─ 19                        : 65.1200
+2026-12-16 08:16:10 | INFO     |        ├─ 20                        : 56.2500
+2026-12-16 08:16:10 | INFO     |        ├─ 21                        : 57.8900
+2026-12-16 08:16:10 | INFO     |        ├─ 22                        : 58.3300
+2026-12-16 08:16:10 | INFO     |        ├─ 23                        : 25.0000
+2026-12-16 08:16:10 | INFO     |        ├─ 24                        : 50.0000
+2026-12-16 08:16:10 | INFO     |        └─ 25                        : 100.0000
+2026-12-16 08:16:10 | INFO     | 
+2026-12-16 08:16:10 | INFO     | 📋 representation_stability
+2026-12-16 08:16:10 | INFO     |  ────────────────────────────────────────────────────────────────────────────────
+2026-12-16 08:16:10 | INFO     |  ├─ intra_sim                       : 0.9918
+2026-12-16 08:16:10 | INFO     |  ├─ inter_sim                       : 0.9903
+2026-12-16 08:16:10 | INFO     |  ├─ separation                      : 0.0014
+2026-12-16 08:16:10 | INFO     |  └─ separation_d                    : 0.3761
+2026-12-16 08:16:10 | INFO     | 
+2026-12-16 08:16:10 | INFO     | 📄 Test report saved: eval.json

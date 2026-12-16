@@ -1,0 +1,248 @@
+{
+    "run_ids": {
+        "tracked_baseline\/42": "20261214-172129_tracked_baseline_seed42",
+        "tracked_baseline\/43": "20261214-172129_tracked_baseline_seed43",
+        "tracked_baseline\/44": "20261214-172129_tracked_baseline_seed44",
+        "tracked_baseline\/45": "20261214-172129_tracked_baseline_seed45",
+        "tracked_baseline\/46": "20261214-172129_tracked_baseline_seed46",
+        "tracked_proposal\/42": "20261214-172129_tracked_proposal_seed42",
+        "tracked_proposal\/43": "20261214-172129_tracked_proposal_seed43",
+        "tracked_proposal\/44": "20261214-172129_tracked_proposal_seed44",
+        "tracked_proposal\/45": "20261214-172129_tracked_proposal_seed45",
+        "tracked_proposal\/46": "20261214-172129_tracked_proposal_seed46",
+        "tracked_ablation\/42": "20261214-172129_tracked_ablation_seed42",
+        "tracked_ablation\/43": "20261214-172129_tracked_ablation_seed43",
+        "tracked_ablation\/44": "20261214-172129_tracked_ablation_seed44",
+        "tracked_ablation\/45": "20261214-172129_tracked_ablation_seed45",
+        "tracked_ablation\/46": "20261214-172129_tracked_ablation_seed46",
+        "direction_proposal\/42": "20261204-201824_direction_proposal_seed42",
+        "direction_proposal\/43": "20261204-201824_direction_proposal_seed43",
+        "direction_proposal\/44": "20261204-201824_direction_proposal_seed44",
+        "direction_proposal\/45": "20261204-201824_direction_proposal_seed45",
+        "direction_proposal\/46": "20261204-201824_direction_proposal_seed46"
+    },
+    "site_layer": 16,
+    "dims": [
+        8,
+        32,
+        128
+    ],
+    "primary_dim": 32,
+    "answer_rows": 1085,
+    "jacobian_prompts": 64,
+    "subspace_prompts": 64,
+    "runs": {
+        "tracked_baseline": {
+            "42": {
+                "output_layer": "lm_head (vlm._model.lm_head.weight)",
+                "sensitivity": {
+                    "8": 0.41234004497528076,
+                    "32": 0.30099382996559143,
+                    "128": 0.24018734693527222
+                }
+            },
+            "43": {
+                "output_layer": "lm_head (vlm._model.lm_head.weight)",
+                "sensitivity": {
+                    "8": 0.3590095639228821,
+                    "32": 0.2821277678012848,
+                    "128": 0.23062372207641602
+                }
+            },
+            "44": {
+                "output_layer": "lm_head (vlm._model.lm_head.weight)",
+                "sensitivity": {
+                    "8": 0.4729253351688385,
+                    "32": 0.32525932788848877,
+                    "128": 0.2558264136314392
+                }
+            },
+            "45": {
+                "output_layer": "lm_head (vlm._model.lm_head.weight)",
+                "sensitivity": {
+                    "8": 0.3645734488964081,
+                    "32": 0.27509644627571106,
+                    "128": 0.22393418848514557
+                }
+            },
+            "46": {
+                "output_layer": "lm_head (vlm._model.lm_head.weight)",
+                "sensitivity": {
+                    "8": 0.411967009305954,
+                    "32": 0.3086335361003876,
+                    "128": 0.2484705150127411
+                }
+            }
+        },
+        "tracked_proposal": {
+            "42": {
+                "output_layer": "lm_head (vlm._model.lm_head.weight)",
+                "sensitivity": {
+                    "8": 0.3398969769477844,
+                    "32": 0.25442856550216675,
+                    "128": 0.20735271275043488
+                }
+            },
+            "43": {
+                "output_layer": "lm_head (vlm._model.lm_head.weight)",
+                "sensitivity": {
+                    "8": 0.33484864234924316,
+                    "32": 0.2613482177257538,
+                    "128": 0.217072531580925
+                }
+            },
+            "44": {
+                "output_layer": "lm_head (vlm._model.lm_head.weight)",
+                "sensitivity": {
+                    "8": 0.3675522208213806,
+                    "32": 0.2671990990638733,
+                    "128": 0.2146678864955902
+                }
+            },
+            "45": {
+                "output_layer": "lm_head (vlm._model.lm_head.weight)",
+                "sensitivity": {
+                    "8": 0.365344375371933,
+                    "32": 0.2699337303638458,
+                    "128": 0.2201041430234909
+                }
+            },
+            "46": {
+                "output_layer": "lm_head (vlm._model.lm_head.weight)",
+                "sensitivity": {
+                    "8": 0.37482112646102905,
+                    "32": 0.28009581565856934,
+                    "128": 0.2284991592168808
+                }
+            }
+        },
+        "tracked_ablation": {
+            "42": {
+                "output_layer": "lm_head (vlm._model.lm_head.weight)",
+                "sensitivity": {
+                    "8": 0.3696761131286621,
+                    "32": 0.28459250926971436,
+                    "128": 0.2308395653963089
+                }
+            },
+            "43": {
+                "output_layer": "lm_head (vlm._model.lm_head.weight)",
+                "sensitivity": {
+                    "8": 0.31196174025535583,
+                    "32": 0.2575981914997101,
+                    "128": 0.21542474627494812
+                }
+            },
+            "44": {
+                "output_layer": "lm_head (vlm._model.lm_head.weight)",
+                "sensitivity": {
+                    "8": 0.3342907130718231,
+                    "32": 0.2677115797996521,
+                    "128": 0.22230049967765808
+                }
+            },
+            "45": {
+                "output_layer": "lm_head (vlm._model.lm_head.weight)",
+                "sensitivity": {
+                    "8": 0.34953954815864563,
+                    "32": 0.2697349190711975,
+                    "128": 0.21982112526893616
+                }
+            },
+            "46": {
+                "output_layer": "lm_head (vlm._model.lm_head.weight)",
+                "sensitivity": {
+                    "8": 0.3698282241821289,
+                    "32": 0.283419132232666,
+                    "128": 0.22956323623657227
+                }
+            }
+        },
+        "direction_proposal": {
+            "42": {
+                "output_layer": "lm_head (vlm._model.lm_head.weight)",
+                "sensitivity": {
+                    "8": 0.35190317034721375,
+                    "32": 0.29121339321136475,
+                    "128": 0.2449628710746765
+                }
+            },
+            "43": {
+                "output_layer": "lm_head (vlm._model.lm_head.weight)",
+                "sensitivity": {
+                    "8": 0.34729668498039246,
+                    "32": 0.2721635103225708,
+                    "128": 0.22540022432804108
+                }
+            },
+            "44": {
+                "output_layer": "lm_head (vlm._model.lm_head.weight)",
+                "sensitivity": {
+                    "8": 0.41004446148872375,
+                    "32": 0.30882295966148376,
+                    "128": 0.2515381872653961
+                }
+            },
+            "45": {
+                "output_layer": "lm_head (vlm._model.lm_head.weight)",
+                "sensitivity": {
+                    "8": 0.35339394211769104,
+                    "32": 0.26977846026420593,
+                    "128": 0.22164368629455566
+                }
+            },
+            "46": {
+                "output_layer": "lm_head (vlm._model.lm_head.weight)",
+                "sensitivity": {
+                    "8": 0.36209428310394287,
+                    "32": 0.2738853096961975,
+                    "128": 0.22181472182273865
+                }
+            }
+        }
+    },
+    "subspace": {
+        "fixed_after_training": {
+            "42": 0.8119650753067227,
+            "43": 0.824443202773677,
+            "44": 0.8118958192640319,
+            "45": 0.8181749056160551,
+            "46": 0.8365688293796064
+        },
+        "between_baselines": {
+            "42-43": 0.9293411710365096,
+            "42-44": 0.9242452744622446,
+            "42-45": 0.9169495721528151,
+            "42-46": 0.9193355644610078,
+            "43-44": 0.9272450783253732,
+            "43-45": 0.9277555852446259,
+            "43-46": 0.9205080345377752,
+            "44-45": 0.9234074101687332,
+            "44-46": 0.9196936540617529,
+            "45-46": 0.9122396248706318
+        },
+        "tracked_after_training": {
+            "baseline": {
+                "42": 0.9997862534496429,
+                "43": 0.999825307469095,
+                "44": 0.9998061751698952,
+                "45": 0.9998350410744633,
+                "46": 0.9998143087002432
+            },
+            "proposal": {
+                "42": 0.9996832114112087,
+                "43": 0.9997572180364029,
+                "44": 0.9997954896084622,
+                "45": 0.9997929876635667,
+                "46": 0.9997280488001434
+            },
+            "ablation": {
+                "42": 0.9998312497412971,
+                "43": 0.9998171241802923,
+                "44": 0.9998129195186951,
+                "45": 0.9998172489937183,
+                "46": 0.9998198073949705
+            }
+        }
+    }
+}
