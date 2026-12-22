@@ -47,6 +47,7 @@
 | --- | --- |
 | このファイル（CLAUDE.md） | 作業の進め方の全体：予稿を変えないこと，委譲，外部への連絡，確定版で終えること，tmp/ の置き方，記録と長い実行 |
 | [.claude/context-philosophy.md](.claude/context-philosophy.md) | 研究文書の書き方：何を書き，どう組み，どの強さで言い切るか．既存研究の扱いと，確定版の定義（周りの記録との受け持ち）も持つ |
+| [.ledger/](.ledger/) | 研究の中身のうち，後の仕事を縛る決定・制約・未決の問いの要点．詳しくは研究文書の節を指し，食い違えば研究文書が正である．書くのは，本人が認めた案だけである（/ledger:update-ledger） |
 | refine プラグインの BEAUTY.md | コードと文書の仕上げの基準（美の6条）．直す先は tomoking2004/claude-plugins |
 | [papers/principles.md](papers/principles.md) | 論文（予稿・修論）の組版 |
 | [presentations/principles.md](presentations/principles.md) | 発表資料（スライド・ポスター）の作り方と，確定前の走査 |
@@ -59,7 +60,7 @@
 
 ## 作業は，リポジトリ全体が確定版になった状態で終える
 
-- 確定版の一つ目の条件は，記録どうしが一致していることで，その定義は [.claude/context-philosophy.md](.claude/context-philosophy.md) の「文書の外にある記録と，確定版」にある．二つ目の条件は，この節の最後の項（refine を通す）である．コードを足したり変えたりしたら，研究文書（[.claude/context.md](.claude/context.md)）・[README.md](README.md) の対応表と構成・文献の要約のうち，前提が変わったものをすべて直す．実装したが走らせていないものは，研究文書と README の両方に「実装してあり，未実行」と書く．
+- 確定版の一つ目の条件は，記録どうしが一致していることで，その定義は [.claude/context-philosophy.md](.claude/context-philosophy.md) の「文書の外にある記録と，確定版」にある．二つ目の条件は，この節の最後の項（refine を通す）である．コードを足したり変えたりしたら，研究文書（[.claude/context.md](.claude/context.md)）・[README.md](README.md) の対応表と構成・文献の要約のうち，前提が変わったものをすべて直す．研究文書の決定・制約・未決の問いが変わったら，[.ledger/](.ledger/) の対応する項を改める案も示す．実装したが走らせていないものは，研究文書と README の両方に「実装してあり，未実行」と書く．
 - 手元で確かめられることは確かめてから終える．実行機（重み・データ・GPU）が無くても，スクラッチの仮想環境に CPU 版の依存を入れ，合成した小さな入力で端から端まで通す．lint（`ruff check taskalign scripts`）は必ず通す．構文の誤りも ruff が拾うので，`py_compile` は走らせない（`PYTHONDONTWRITEBYTECODE=1` を立てても `__pycache__` を作る）．
 - 本人の挙げた留意点も疑う．前提が成り立たないか，別の読み方のほうが問いに合うと判断したら，判断と理由を報告に書いたうえで，よりよいと考える形で進める．
 - 資料に手を入れるときは，頼まれた箇所だけでなく，その資料の全体をいまの規定に照らして直す．規定は資料より後に育つので，前に作った資料ほど規定から外れている——どの資料が未対応かを覚えておく代わりに，触れるたびに全体を揃える．
