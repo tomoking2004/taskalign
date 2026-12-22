@@ -64,6 +64,7 @@ __all__ = [
     "probe_accuracy",
     "residualize",
     "scorable",
+    "signature_accuracy",
     "split_mask",
     "splitter",
     "surface_matrices",
@@ -212,6 +213,18 @@ def scorable(
         train[rows],
         len(usable),
     )
+
+
+def signature_accuracy(features: torch.Tensor, signatures: list[str]) -> float:
+    """How well a run's representations give the signature away, as §5.1 measures it.
+
+    The probe is fitted on the unit vectors of the questions with a common enough
+    signature, over the first split drawn from the fixed source.
+    """
+    keep, _, labels = keep_frequent(signatures)
+    rows, sub_labels, sub_train, n_classes = scorable(labels, split_mask(len(keep), splitter()))
+    unit = F.normalize(features[keep][rows].float(), dim=-1)
+    return probe_accuracy(unit, sub_labels, sub_train, n_classes)
 
 
 # ── the format control ───────────────────────────────────────────────────────

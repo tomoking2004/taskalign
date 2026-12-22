@@ -50,6 +50,7 @@ from taskalign.analysis import (
     paired_difference,
     reported_accuracy,
     run_id,
+    side,
     summarize,
     tracked_subspaces,
     tracking_reads,
@@ -101,13 +102,6 @@ def variant_and_arm(name: str) -> tuple[str, str]:
     """The run a name in `probe_tracking.py`'s file stands for: `<variant>_<arm>`."""
     variant, arm = name.split("_", 1)
     return variant, arm
-
-
-def side(d: PairedDifference) -> str:
-    """Which side of zero an interval falls on: `above`, `below`, or `across`."""
-    if not d["excludes_zero"]:
-        return "across"
-    return "above" if d["mean"] > 0 else "below"
 
 
 def compared(by_run: dict[str, dict[int, float]], names: tuple[str, ...]) -> dict[str, Any]:

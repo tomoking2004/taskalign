@@ -21,6 +21,7 @@ __all__ = [
     "arm_differences",
     "interval",
     "paired_difference",
+    "side",
     "summarize",
     "t_critical",
 ]
@@ -167,6 +168,13 @@ def paired_difference(
         "excludes_zero": low > 0 or high < 0,
         "per_seed": {str(seed): left[seed] - right[seed] for seed in seeds},
     }
+
+
+def side(d: PairedDifference) -> str:
+    """Which side of zero an interval falls on: `above`, `below`, or `across`."""
+    if not d["excludes_zero"]:
+        return "across"
+    return "above" if d["mean"] > 0 else "below"
 
 
 def arm_differences(by_arm: dict[str, dict[int, float]]) -> dict[str, PairedDifference]:

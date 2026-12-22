@@ -3,14 +3,16 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Any, Literal, cast
 
 import huggingface_hub
 import PIL.Image
 import torch
+import torch.nn.functional as F
 from PIL.Image import Image
 from torch import nn
+from torch.utils.hooks import RemovableHandle
 from transformers import AutoModelForImageTextToText, AutoProcessor, PreTrainedModel
 from transformers import logging as transformers_logging
 
@@ -222,9 +224,15 @@ class SmolVLM(nn.Module):
     layer at each position, layer-major — and is there even for a single site, so nothing
     downstream has to branch on how many were asked for. Leave `layers` unset and no
     representation is produced (nor are hidden states even computed).
+
+    `prune` holds attention heads and MLP neurons of the language model at zero (context.md
+    §8.6). The masks are buffers, so a pruned model's state dict says what it is missing;
+    a model that was never pruned has none, and loads the state dicts it always did.
     """
 
     _model: PreTrainedModel
+    head_mask: torch.Tensor
+    neuron_mask: torch.Tensor
 
     def __init__(
         self,
@@ -303,6 +311,15 @@ class SmolVLM(nn.Module):
         return int(self._model.config.get_text_config().num_hidden_layers)
 
     @property
+    def components(self) -> tuple[int, int, int]:
+        """The language model's blocks, and the attention heads and MLP neurons in each —
+        32, 15 and 2,560 for SmolVLM-500M. A head is a query head: the model shares each
+        key-value head among three of them.
+        """
+        config = self._model.config.get_text_config()
+        return self.depth, int(config.num_attention_heads), int(config.intermediate_size)
+
+    @property
     def device(self) -> torch.device:
         """The device the parameters are on."""
         return next(self._model.parameters()).device
@@ -315,6 +332,107 @@ class SmolVLM(nn.Module):
         §8.5, fourth step). A finished run's is read from its checkpoint instead.
         """
         return self._model.get_output_embeddings().weight
+
+    def prune(self, heads: torch.Tensor, neurons: torch.Tensor) -> None:
+        """Hold the language model's components outside the masks at zero, from here on.
+
+        `heads` is `(D, A)` and `neurons` `(D, N)` (`components`), true where one is kept.
+        A component's output is multiplied by its mask where the block projects it back —
+        the input of `o_proj` and of `down_proj` — so what is dropped reaches nothing, and
+        its weights get a gradient of exactly zero: the model computes, and trains, as one
+        the component was taken out of. A key-value head goes unused once all the query
+        heads that share it are dropped. Nothing is made smaller or faster, which §8.6
+        does not ask for.
+        """
+        if hasattr(self, "head_mask"):
+            raise RuntimeError("This model is already pruned.")
+        depth, n_heads, n_neurons = self.components
+        for name, mask, shape in (("heads", heads, (depth, n_heads)),
+                                  ("neurons", neurons, (depth, n_neurons))):
+            if tuple(mask.shape) != shape:
+                raise ValueError(f"The mask over {name} is {tuple(mask.shape)}, not {shape}.")
+        self.register_buffer("head_mask", heads.to(self.device, torch.float32))
+        self.register_buffer("neuron_mask", neurons.to(self.device, torch.float32))
+        # Read from the buffers at each call, so masks loaded from a checkpoint take effect.
+        self._scale_components(lambda i: self.head_mask[i], lambda i: self.neuron_mask[i])
+
+    def _scale_components(
+        self,
+        heads: Callable[[int], torch.Tensor],
+        neurons: Callable[[int], torch.Tensor],
+    ) -> list[RemovableHandle]:
+        """Multiply each block's head and neuron outputs by a factor apiece, and return the hooks.
+
+        Each callable gives block `i`'s factors: `(A,)` for the whole batch, or `(B, A)` for
+        a factor of each row's own.
+        """
+        def scaled_by(
+            factors: Callable[[int], torch.Tensor], block: int
+        ) -> Callable[[nn.Module, tuple[torch.Tensor]], torch.Tensor]:
+            def hook(_: nn.Module, args: tuple[torch.Tensor]) -> torch.Tensor:
+                outputs, factor = args[0], factors(block)
+                count = factor.size(-1)
+                by_component = outputs.unflatten(-1, (count, -1))
+                return (by_component * factor.to(outputs.dtype).view(-1, 1, count, 1)).flatten(-2)
+            return hook
+
+        blocks = cast(Any, self._model).model.text_model.layers
+        return [
+            handle
+            for i, block in enumerate(blocks)
+            for handle in (
+                block.self_attn.o_proj.register_forward_pre_hook(scaled_by(heads, i)),
+                block.mlp.down_proj.register_forward_pre_hook(scaled_by(neurons, i)),
+            )
+        ]
+
+    def component_gradients(
+        self,
+        input_ids: torch.Tensor,
+        attention_mask: torch.Tensor,
+        pixel_values: torch.Tensor,
+        pixel_attention_mask: torch.Tensor | None = None,
+        *,
+        labels: torch.Tensor,
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        """How fast each question's loss moves with each component — `(B, D, A)` and `(B, D, N)`.
+
+        The derivative of one question's language-model loss — the mean over its supervised
+        tokens, as a batch of that question alone would score it — with respect to a factor
+        on the component's output, taken at 1, the model as it is (context.md §8.6). The one
+        factor covers every position, so the positions are summed here, signs and all; the
+        caller takes the absolute value question by question. Each row has factors of its
+        own, which is what keeps the questions of a batch apart in one backward pass.
+
+        Call it in evaluation mode. In training mode gradient checkpointing would run the
+        blocks again on the way back, after the factors are gone.
+        """
+        depth, n_heads, n_neurons = self.components
+        rows = input_ids.size(0)
+        with torch.enable_grad():
+            heads = torch.ones(depth, rows, n_heads, device=self.device, requires_grad=True)
+            neurons = torch.ones(depth, rows, n_neurons, device=self.device, requires_grad=True)
+            handles = self._scale_components(lambda i: heads[i], lambda i: neurons[i])
+            try:
+                with self._autocast():
+                    logits = self._model(
+                        input_ids=input_ids,
+                        attention_mask=attention_mask,
+                        pixel_values=pixel_values,
+                        pixel_attention_mask=pixel_attention_mask,
+                    ).logits
+            finally:
+                for handle in handles:
+                    handle.remove()
+            # Position t predicts token t + 1, as the model's own loss aligns them.
+            targets = labels[:, 1:]
+            per_token = F.cross_entropy(
+                logits[:, :-1].float().transpose(1, 2), targets,
+                ignore_index=IGNORE_INDEX, reduction="none",
+            )
+            per_question = per_token.sum(dim=1) / (targets != IGNORE_INDEX).sum(dim=1)
+            by_head, by_neuron = torch.autograd.grad(per_question.sum(), (heads, neurons))
+        return by_head.transpose(0, 1), by_neuron.transpose(0, 1)
 
     def _autocast(self) -> torch.autocast:
         """bf16 autocast on CUDA, a transparent no-op on CPU.

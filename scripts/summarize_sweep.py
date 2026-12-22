@@ -27,8 +27,6 @@ from __future__ import annotations
 from itertools import pairwise
 from typing import Any
 
-import torch.nn.functional as F
-
 from taskalign.analysis import (
     DIMS,
     LAYER_VARIANTS,
@@ -40,16 +38,12 @@ from taskalign.analysis import (
     batch_of,
     constrained_layer,
     finished_timestamp,
-    keep_frequent,
     paired_difference,
-    probe_accuracy,
     reported_accuracy,
     representations,
     run_config,
-    scorable,
+    signature_accuracy,
     site_sensitivity,
-    split_mask,
-    splitter,
     summarize,
 )
 from taskalign.config import cfg
@@ -96,12 +90,7 @@ def point(variant: str, arm: str, stamps: dict[int, str | None]) -> dict[str, An
     probe, accuracy = {}, {}
     for seed, ts in stamps.items():
         features, signatures, _ = representations(arm, seed, variant, ts)
-        keep, _, labels = keep_frequent(signatures)
-        rows, sub_labels, sub_train, n_classes = scorable(
-            labels, split_mask(len(keep), splitter())
-        )
-        x = F.normalize(features[keep][rows].float(), dim=-1)
-        probe[seed] = probe_accuracy(x, sub_labels, sub_train, n_classes)
+        probe[seed] = signature_accuracy(features, signatures)
         accuracy[seed] = reported_accuracy(arm, seed, variant, ts)
 
     seed, ts = next(iter(stamps.items()))

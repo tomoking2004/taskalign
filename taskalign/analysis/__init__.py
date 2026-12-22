@@ -5,9 +5,25 @@ weights behind, and every question the study asks of them afterwards is asked th
 this package. What reads the snapshots runs on a laptop. What reads the weights needs the
 machine that holds them: in `experiment`, `weights`, `trained_model` and
 `require_checkpoints`; and `jacobian`, `dependence` and `drift`, which run the rebuilt
-model (to differentiate it, and on perturbed images) and so need a GPU as well.
+model (to differentiate it, and on perturbed images) and so need a GPU as well. One
+measurement comes before any run: `component_importance`, in `components`, differentiates the
+pretrained model to say what the pruned runs keep, and needs a GPU but no run.
 """
 
+from .components import (
+    ACCURACY_MARGIN,
+    IMPORTANCE_QUESTIONS,
+    IMPORTANCE_SEED,
+    PRUNED_OUTCOMES,
+    Importance,
+    choose_share,
+    chosen_share,
+    component_importance,
+    keep_masks,
+    pruned_outcome,
+    pruning_at,
+    pruning_groups,
+)
 from .dependence import (
     BATCH,
     DIMS,
@@ -40,6 +56,7 @@ from .experiment import (
     CHECKPOINT_NAME,
     DIRECTION,
     DIRECTION_ARMS,
+    KEPT_SHARES,
     LAYER_VARIANTS,
     MODEL,
     RELOCATED,
@@ -57,6 +74,7 @@ from .experiment import (
     TRACKED,
     TRACKED_ARMS,
     TRIAL_SEEDS,
+    UNPRUNED,
     Arm,
     RunSet,
     Weights,
@@ -70,6 +88,7 @@ from .experiment import (
     constrained_positions,
     eval_report,
     finished_timestamp,
+    kept_variant,
     outside_trial,
     predictions,
     reported_accuracy,
@@ -122,6 +141,7 @@ from .probing import (
     probe_accuracy,
     residualize,
     scorable,
+    signature_accuracy,
     split_mask,
     splitter,
     surface_matrices,
@@ -134,6 +154,7 @@ from .statistics import (
     arm_differences,
     interval,
     paired_difference,
+    side,
     summarize,
     t_critical,
 )
@@ -155,6 +176,7 @@ from .subspaces import (
 )
 
 __all__ = [
+    "ACCURACY_MARGIN",
     "ADDED_SEEDS",
     "ADDED_TIMESTAMP",
     "ANY",
@@ -171,6 +193,9 @@ __all__ = [
     "DIRECTIVES",
     "FAMILIES",
     "FORMAT_FEATURES",
+    "IMPORTANCE_QUESTIONS",
+    "IMPORTANCE_SEED",
+    "KEPT_SHARES",
     "LAYER_VARIANTS",
     "MIN_COUNT",
     "MODEL",
@@ -179,6 +204,7 @@ __all__ = [
     "PREFIXES",
     "PRIMARY_DIM",
     "PROMPTS",
+    "PRUNED_OUTCOMES",
     "RELOCATED",
     "RELOCATED_ARMS",
     "REPORTED_RUNS",
@@ -199,8 +225,10 @@ __all__ = [
     "TRAIN_FRAC",
     "TRIAL_PROMPTS",
     "TRIAL_SEEDS",
+    "UNPRUNED",
     "WHERE",
     "Arm",
+    "Importance",
     "Layout",
     "PairedDifference",
     "Pass",
@@ -219,8 +247,11 @@ __all__ = [
     "batch_of",
     "checkpoint_path",
     "choose_positions",
+    "choose_share",
     "chosen_runs",
+    "chosen_share",
     "classify",
+    "component_importance",
     "constrained_layer",
     "constrained_positions",
     "cosine_distance",
@@ -236,6 +267,8 @@ __all__ = [
     "interval",
     "jacobian_batches",
     "keep_frequent",
+    "keep_masks",
+    "kept_variant",
     "load_for_jacobian",
     "majority_floor",
     "measure_map",
@@ -249,6 +282,9 @@ __all__ = [
     "paired_difference",
     "predictions",
     "probe_accuracy",
+    "pruned_outcome",
+    "pruning_at",
+    "pruning_groups",
     "pull_back",
     "random_bases",
     "random_basis",
@@ -265,6 +301,8 @@ __all__ = [
     "scores",
     "seed_deltas",
     "sensitivities",
+    "side",
+    "signature_accuracy",
     "site",
     "site_sensitivity",
     "split_mask",

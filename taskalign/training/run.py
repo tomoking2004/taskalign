@@ -23,7 +23,7 @@ from ..data import build_gqa_dataloader
 from ..models import Size, build_smolvlm
 from ..utils import make_run_id
 from .logit_scale import INIT_SCALE
-from .trainer import Arm, Subspace, Tracker, Trainer
+from .trainer import Arm, Pruning, Subspace, Tracker, Trainer
 
 __all__ = ["Settings", "run_training"]
 
@@ -56,6 +56,9 @@ class Settings:
     # How many training steps apart it is measured, the first at step 1. 500 is §8.5's:
     # 59 measurements in the epoch of 29,441 steps, adding about four minutes to a run.
     track_every: int = 500
+    # The share of the language model's attention heads and MLP neurons kept in every block
+    # (§8.6). `None` trains the whole model; a share asks `run_training` for the masks.
+    keep: float | None = None
     epochs: int = 1
     batch_size: int = 32
     learning_rate: float = 1e-5
@@ -89,6 +92,7 @@ def run_training(
     variant: str = "",
     subspace: Subspace | None = None,
     tracker: Tracker | None = None,
+    pruning: Pruning | None = None,
 ) -> None:
     """Train one arm at one seed, and leave a run directory and a snapshot behind.
 
@@ -103,7 +107,8 @@ def run_training(
     rather than built here, because it comes from another run's weights, and which run
     that is belongs to the experiment, not to the machinery. `tracker` is what measures
     the subspace the settings' `track_subspace` asks for, handed in for the same reason:
-    what it measures belongs to the analyses.
+    what it measures belongs to the analyses. `pruning` is what the settings' `keep` asks
+    for, handed in because which components to keep is measured by the analyses too.
     """
     width = None if subspace is None else subspace.basis.size(1)
     if width != settings.align_subspace:
@@ -117,12 +122,20 @@ def run_training(
             f"The settings track a subspace of width {settings.track_subspace}, "
             f"and the tracker handed in measures one {tracked} wide."
         )
+    kept = None if pruning is None else pruning.keep
+    if kept != settings.keep:
+        raise ValueError(
+            f"The settings keep a share {settings.keep} of the components, and the pruning "
+            f"handed in keeps {kept}."
+        )
     name = f"{variant}_{arm}_seed{seed}" if variant else f"{arm}_seed{seed}"
     run_id = make_run_id(name, debug=settings.debug, ts=timestamp)
 
     vlm, processor = build_smolvlm(
         settings.model_size, layers=settings.layers, positions=settings.positions
     )
+    if pruning is not None:
+        vlm.prune(pruning.heads, pruning.neurons)
     trainer = Trainer(
         vlm, processor,
         arm=arm,
@@ -131,6 +144,7 @@ def run_training(
         align_subspace=subspace,
         track_subspace=tracker,
         track_every=settings.track_every,
+        pruning=pruning,
         num_epochs=settings.epochs,
         batch_size=settings.batch_size,
         learning_rate=settings.learning_rate,
@@ -194,6 +208,7 @@ def run_training(
         "samples_per_signature": settings.samples_per_signature,
         "align_subspace": None if subspace is None else subspace.describe(),
         "track_subspace": None if tracker is None else tracker.describe(settings.track_every),
+        "pruning": None if pruning is None else pruning.describe(),
         "limits": {
             "train": settings.train_limit,
             "val": settings.val_limit,

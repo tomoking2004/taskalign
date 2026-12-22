@@ -22,7 +22,7 @@ from .logit_scale import INIT_SCALE, LogitScale
 from .losses import supervised_contrastive_loss
 from .metrics import MAX_STABILITY_SAMPLES, Evaluator
 
-__all__ = ["ARMS", "Arm", "Subspace", "Tracker", "Trainer"]
+__all__ = ["ARMS", "Arm", "Pruning", "Subspace", "Tracker", "Trainer"]
 
 Arm = Literal["baseline", "proposal", "ablation"]
 
@@ -46,6 +46,29 @@ class Subspace(NamedTuple):
     def describe(self) -> dict[str, Any]:
         """What a run's records say of it: its width, and where it was taken from."""
         return {"dim": self.basis.size(1), "source": self.source}
+
+
+class Pruning(NamedTuple):
+    """Which of the language model's components a run keeps (context.md §8.6).
+
+    `heads` is `(D, A)` and `neurons` `(D, N)`, true where one is kept; `keep` is the share
+    asked for, before rounding to whole components, and `source` says what chose them. The
+    model is pruned before the trainer sees it (`run_training`); the trainer only records it.
+    """
+
+    heads: torch.Tensor
+    neurons: torch.Tensor
+    keep: float
+    source: str
+
+    def describe(self) -> dict[str, Any]:
+        """What a run's records say of it: the share, the components kept per block, and why."""
+        return {
+            "keep": self.keep,
+            "heads_per_block": self.heads.sum(dim=1).unique().tolist(),
+            "neurons_per_block": self.neurons.sum(dim=1).unique().tolist(),
+            "source": self.source,
+        }
 
 
 class Tracker(NamedTuple):
@@ -90,7 +113,8 @@ class Trainer(BaseTrainer):
     `_project`); left out, it reads the whole vector, as the reported experiment does.
     ``track_subspace`` measures the subspace again from the run's own weights instead,
     every ``track_every`` training steps (see `_track`): the aligned arms align inside the
-    latest, and the baseline records them.
+    latest, and the baseline records them. ``pruning`` says which components were kept in
+    the model handed over, for the run's report.
 
     Every measured metric comes from :class:`~taskalign.training.Evaluator`. What this class
     adds are the terms of the objective it assembled — ``lm_loss``, ``align_loss`` and
@@ -116,6 +140,7 @@ class Trainer(BaseTrainer):
         align_subspace: Subspace | None = None,
         track_subspace: Tracker | None = None,
         track_every: int = 500,
+        pruning: Pruning | None = None,
         # evaluation
         gqa_questions_path: Path | str | None = None,
         gqa_choices_path: Path | str | None = None,
@@ -141,6 +166,7 @@ class Trainer(BaseTrainer):
         self.align_subspace = align_subspace
         self.track_subspace = track_subspace
         self.track_every    = track_every
+        self.pruning        = pruning
         self.logit_scale    = LogitScale(init_scale=init_scale)
         self._basis: torch.Tensor | None = None  # the subspace's basis, on the model's device
         # Training steps taken over the whole run: the step `train4all` hands a hook
@@ -171,7 +197,8 @@ class Trainer(BaseTrainer):
         # one is a tensor and the other a function, which `config.json` cannot hold and
         # stay a constructor call. The run keeps the bases beside its results instead
         # (`on_phase_end`), and its report names their width and source. `track_every`
-        # is a number, and is recorded where there is a tracker for it to pace.
+        # is a number, and is recorded where there is a tracker for it to pace. `pruning`
+        # holds tensors too, and the report names what it kept.
         self.update_config({
             "arm": self.arm,
             "align_weight": self.align_weight,
@@ -341,6 +368,9 @@ class Trainer(BaseTrainer):
                         None if self.track_subspace is None
                         else self.track_subspace.describe(self.track_every)
                     ),
+                    # The components of the language model kept, and what chose them;
+                    # `None` for the whole model.
+                    "pruning": None if self.pruning is None else self.pruning.describe(),
                     "phase": phase.name,
                 },
                 "test_metrics": metrics,

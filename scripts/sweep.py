@@ -10,6 +10,8 @@ neighbouring ones, one setting at a time:
     python scripts/sweep.py direction   the answer directions alone (§8.5, third step)
     python scripts/sweep.py retake      the rest of the reported arms again, at five seeds (§8)
     python scripts/sweep.py track       the answer directions, tracked (§8.5, fourth step)
+    python scripts/sweep.py limit       the baseline, pruned further and further (§8.6)
+    python scripts/sweep.py compress    the arms on the model pruned to its limit (§8.6)
 
 Never two at once — a curve mixing two changed settings has two explanations and settles
 neither.
@@ -43,6 +45,14 @@ Nothing waits on another run: each pulls its subspace back from its own weights.
 measuring is the analyses' (`answer_tracker`), and the trainer calls it
 (`Trainer._track`). The proposal fixed in a subspace, which the step reads beside them,
 is the third step's and is not trained here (§8.5, 2026-12-14).
+
+`limit` and `compress` are the job of §8.6, in two stages. `limit` trains the baseline at
+one seed with the whole model and with each share of its attention heads and MLP neurons,
+and `choose_pruning.py` reads from those how far the model can be pruned. `compress` then
+trains the arms on the model pruned that far, beside the whole model's baseline and
+proposal, at three seeds. The two baselines `limit` already trained are the ones `compress`
+compares with at that seed, in a trial as in the job, so it never trains them again
+(`Sweep.extends`). Every pruned run takes its masks from what `rank_components.py` filed.
 
 The runs land under their own timestamp, and are still comparable to the reported nine:
 a seed fixes the initialisation and the batch order, so a run here at seed 42 sees
@@ -85,6 +95,7 @@ from taskalign.analysis import (
     BATCH,
     DIRECTION,
     DIRECTION_ARMS,
+    KEPT_SHARES,
     LAYER_VARIANTS,
     PRIMARY_DIM,
     PROMPTS,
@@ -98,12 +109,17 @@ from taskalign.analysis import (
     TRACKED,
     TRACKED_ARMS,
     TRIAL_PROMPTS,
+    UNPRUNED,
     Arm,
     active_seeds,
     analysis_path,
     answer_subspace,
     answer_tracker,
+    chosen_share,
     finished_timestamp,
+    kept_variant,
+    pruning_at,
+    pruning_groups,
     run_id,
 )
 from taskalign.config import cfg
@@ -169,11 +185,34 @@ def track() -> Variants:
     return ((TRACKED, Settings(track_subspace=PRIMARY_DIM), TRACKED_ARMS),)
 
 
+def limit() -> Variants:
+    """The baseline on the whole model, then on each share of it, largest first."""
+    return (
+        (UNPRUNED, Settings(), ("baseline",)),
+        *((kept_variant(share), Settings(keep=share), ("baseline",)) for share in KEPT_SHARES),
+    )
+
+
+def compress() -> Variants:
+    """The whole model's baseline and proposal, and the arms at the share `limit` settled."""
+    share = chosen_share()
+    return tuple(
+        (variant, Settings(keep=None if variant == UNPRUNED else share), arms)
+        for variant, arms in pruning_groups(share)
+    )
+
+
 class Sweep(NamedTuple):
-    """What one sweep changes, and the seeds it runs each change at."""
+    """What one sweep changes, and the seeds it runs each change at.
+
+    `extends` marks a sweep that counts another's runs among its own. A trial trains every
+    run afresh, whatever an earlier trial left; one that extends another keeps what that one
+    finished, or the analyses would find two runs under one name.
+    """
 
     variants: Callable[[], Variants]
     seeds: tuple[int, ...]
+    extends: bool = False
 
 
 # The variant names are the analyses' (`taskalign.analysis.experiment`): a name becomes
@@ -185,6 +224,8 @@ SWEEPS: dict[str, Sweep] = {
     "direction": Sweep(direction, RETAKE_SEEDS),
     "retake":    Sweep(retake, RETAKE_SEEDS),
     "track":     Sweep(track, RETAKE_SEEDS),
+    "limit":     Sweep(limit, SWEEP_SEEDS),
+    "compress":  Sweep(compress, SEEDS, extends=True),
 }
 
 
@@ -236,14 +277,17 @@ if __name__ == "__main__":
 
     if args.only is not None:
         seed, variant, settings, arm = runs[args.only]
-        subspace = tracker = None
+        subspace = tracker = pruning = None
         if settings.align_subspace is not None:
             subspace = Subspace(**torch.load(subspace_path(seed), weights_only=False))
         if settings.track_subspace is not None:
             tracker = answer_tracker(settings.track_subspace, prompts, BATCH)
+        if settings.keep is not None:
+            pruning = pruning_at(settings.keep)
         run_training(
             arm, seed, settings.as_debug() if debug else settings,
-            timestamp=args.timestamp, variant=variant, subspace=subspace, tracker=tracker,
+            timestamp=args.timestamp, variant=variant,
+            subspace=subspace, tracker=tracker, pruning=pruning,
         )
         raise SystemExit
 
@@ -264,8 +308,9 @@ if __name__ == "__main__":
                   + (f", subspace {settings.align_subspace}" if settings.align_subspace else "")
                   + (f", tracked subspace {settings.track_subspace} every "
                      f"{(settings.as_debug() if debug else settings).track_every} steps"
-                     if settings.track_subspace else ""))
-        if not debug and (done := finished_timestamp(variant, arm, seed)):
+                     if settings.track_subspace else "")
+                  + (f", keeping {settings.keep:.1%}" if settings.keep else ""))
+        if (sweep.extends or not debug) and (done := finished_timestamp(variant, arm, seed)):
             print(f"\n⏭️  {header}\n    already finished under {done} — not trained again")
             continue
         print(f"\n{'=' * 79}\n▶️  {header}\n{'=' * 79}", flush=True)

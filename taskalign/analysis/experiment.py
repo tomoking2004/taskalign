@@ -20,7 +20,8 @@ under the variant `direction` — which is compared with the retake's baseline a
 §8.5's fourth step is a job of its own: the three arms under the variant `tracked`, each
 measuring its answer subspace again while it trains. The proposal it sets them against,
 aligned inside a fixed subspace, is the third step's, read where that job left it
-(`outside_trial`).
+(`outside_trial`). §8.6's job, on the pruned model, files its runs under the share of the
+model they keep (`kept_variant`), the whole model's among them.
 
 The readers below are the only door onto a run's files. Going through them keeps the
 layout of a snapshot in one place, and lets the check that the runs line up row for row
@@ -53,6 +54,7 @@ __all__ = [
     "CHECKPOINT_NAME",
     "DIRECTION",
     "DIRECTION_ARMS",
+    "KEPT_SHARES",
     "LAYER_VARIANTS",
     "MODEL",
     "RELOCATED",
@@ -70,6 +72,7 @@ __all__ = [
     "TRACKED",
     "TRACKED_ARMS",
     "TRIAL_SEEDS",
+    "UNPRUNED",
     "Arm",
     "RunSet",
     "Weights",
@@ -83,6 +86,7 @@ __all__ = [
     "constrained_positions",
     "eval_report",
     "finished_timestamp",
+    "kept_variant",
     "outside_trial",
     "predictions",
     "reported_accuracy",
@@ -142,6 +146,12 @@ DIRECTION_ARMS: tuple[Arm, ...] = ("proposal", "ablation")
 # again (2026-12-14): the step's values are not for the paper.
 TRACKED           = "tracked"
 TRACKED_ARMS: tuple[Arm, ...] = ARMS
+# §8.6: the shares of the language model's components kept, tried largest first at the
+# sweeps' seed to find how far the model can be pruned (`limit`), and the variant each
+# share's runs carry. The whole model is trained under a variant of its own rather than
+# read from the retake, because a report's numbers come from one job.
+KEPT_SHARES       = (0.75, 0.5, 0.25, 0.125)
+UNPRUNED          = "kept100"
 # A trial of a job (`cfg.debug`) trains, and reads, this many of its seeds: the fewest a
 # paired difference can be taken over (`active_seeds`).
 TRIAL_SEEDS       = 2
@@ -165,6 +175,11 @@ class RunSet(NamedTuple):
 REPORTED_RUNS   = RunSet("reported", "", SEEDS)
 ROBUSTNESS_RUNS = RunSet("reported", "", ROBUSTNESS_SEEDS)
 RETAKE_RUNS     = RunSet(RETAKE, RETAKE, RETAKE_SEEDS)
+
+
+def kept_variant(share: float) -> str:
+    """The variant name of the runs that keep `share` of the components: 0.125 is `kept12.5`."""
+    return f"kept{100 * share:g}"
 
 
 def active_seeds(seeds: tuple[int, ...]) -> tuple[int, ...]:
@@ -618,10 +633,14 @@ def trained_model(
 
     `layers` is the caller's, not the run's: the run constrained one layer, and an
     analysis may read that one, or that one beside another, without changing which it
-    was. The base checkpoint is asserted against what the run recorded (`MODEL`).
+    was. The base checkpoint is asserted against what the run recorded (`MODEL`). A run
+    trained pruned (context.md §8.6) carries its masks among its parameters, and comes back
+    pruned the same way.
     """
     trained = weights(arm, seed, variant, timestamp, model=MODEL)
     vlm, _ = build_smolvlm("500M", layers=layers)
+    if "head_mask" in trained.parameters:
+        vlm.prune(trained.parameters["head_mask"], trained.parameters["neuron_mask"])
     vlm.load_state_dict(trained.parameters)
     return vlm.to(device).eval(), trained
 

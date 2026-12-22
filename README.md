@@ -55,9 +55,9 @@ SDPA と flash-attn とで，`probe_dependence_map.py reported --prompts 8` の�
 ## 走らせる
 
 ```bash
-bash scripts/run_plan.sh check             # 研究文書 §8.5 第4歩のジョブ（走らせ終えた）の，機体の確かめだけ．本走は worktree から（後述．GPU・約48時間）
+bash scripts/run_plan.sh check             # 次のジョブ（研究文書 §8.6）の，機体の確かめだけ．本走は worktree から（後述．GPU・約58時間）
 python scripts/train.py                    # 3群 × 乱数種 45・46 を回す（研究文書 §8.1．GPU・約17時間半）
-python scripts/sweep.py strength           # 整合の強さを振る．layer で層，position で位置，direction で方向，retake で取り直し，track で方向を追う整合（GPU・1 run あたり約3時間）
+python scripts/sweep.py strength           # 整合の強さを振る．layer で層，position で位置，direction で方向，retake で取り直し，track で方向を追う整合，limit と compress で圧縮（GPU・1 run あたり約3時間）
 python scripts/generate.py                 # モデルが読み込めて受け答えするかだけを見る
 python scripts/audit_dataset.py            # データ側の数値（分割・署名分布・含意対・答えの語彙）
 python scripts/summarize_runs.py           # run 側の数値（表現の幾何・損失・正解率・対にした差と区間）
@@ -74,6 +74,10 @@ python scripts/probe_direction.py          # 方向を限った run の相対感
 python scripts/summarize_direction.py      # それを読み，§8.5 第3歩の表の行を決める
 python scripts/probe_tracking.py           # 方向を追った run と固定した run の相対感度と，学習後の部分空間（§8.5 第4歩）
 python scripts/summarize_tracking.py       # それと学習中の部分空間の動きを読み，§8.5 第4歩の三つの読みを決める
+python scripts/rank_components.py          # 注意ヘッドとニューロンの重要度を，事前学習の重みで測る（§8.6）
+python scripts/choose_pruning.py           # 残す割合ごとの baseline から，どこまで削れるかを決める（§8.6）
+python scripts/probe_pruning.py            # 削ったモデルと削らないモデルの run の相対感度（§8.6）
+python scripts/summarize_pruning.py        # それを読み，§8.6 の表の行を決める
 python scripts/probe_drift.py              # 画像を加工したとき表現がどれだけ動くか（§A.6）
 python scripts/normalize_drift.py          # その距離を，対照の分布の形と別の比の作り方で読み直す（§A.6）
 python scripts/update_poster.py            # その結果をポスターの3.3節へ書く（§8.1 の読み．torch 不要）
@@ -81,7 +85,7 @@ python scripts/update_progress.py          # analyses/ にある結果から 11/
 python scripts/check_tidy.py               # tmp/ の形と __pycache__ を確かめる（Stop フックも走らせる）
 ```
 
-**モデルを動かすのは9本**——`train.py`・`sweep.py`・`generate.py` と，`probe_bypass_pullback.py`・`probe_dependence.py`・`probe_dependence_map.py`・`probe_direction.py`・`probe_tracking.py`（ヤコビ積を取るのでモデルを走らせる），`probe_drift.py`（加工した画像でモデルを走らせ直す）である．残る14本はモデルを走らせない．`probe_bypass.py` を除いて重みも要らないので，GPU の無い機でも回せる．ただし6本（`audit_dataset.py`・`probe_signature.py`・`probe_operators.py`・`stratify_by_frequency.py`・`summarize_sweep.py`・`probe_bypass.py`）は GQA の質問ファイルを読むので，それを置いた機で回す．分析の17本（`train.py`・`sweep.py`・`generate.py`・`update_poster.py`・`update_progress.py`・`check_tidy.py` を除いたもの）は，それぞれ自分と同じ名前の JSON を `analyses/` に書く（`probe_signature.py` → `analyses/probe-signature.json`．`probe_drift.py` は問ごとの距離を同じ名前の `.pt` にも書く）．どの実験を読むかは `taskalign/analysis/experiment.py` の `TIMESTAMP` が決める（§8.1 で足した乱数種 45・46 のバッチは `ADDED_TIMESTAMP`）．研究文書 §4.4・§5・A.1〜A.4・A.6 を出す9本（`summarize_runs.py`・`probe_signature.py`・`probe_operators.py`・`stratify_by_frequency.py`・`probe_bypass.py`・`probe_bypass_pullback.py`・`probe_dependence.py`・`probe_drift.py`・`normalize_drift.py`）は，引数 `retake` を付けると，取り直しの組（乱数種 42–46 の3群．`RETAKE_RUNS`）を読み，`analyses/retake/` に書く．付けなければ，研究文書が引く値を出したこれまでの run を読む．`sweep.py` が学習した run（層・強さ・位置を変えたもの）は，timestamp を書き写さなくても，分析の側が variant の名前から見つける（`finished_timestamp`）．`probe_bypass.py`・`probe_bypass_pullback.py`・`probe_dependence.py`・`probe_dependence_map.py`・`probe_direction.py`・`probe_tracking.py`・`probe_drift.py` の7本は学習済みの重みを要求する（後述）．
+**モデルを動かすのは11本**——`train.py`・`sweep.py`・`generate.py` と，`probe_bypass_pullback.py`・`probe_dependence.py`・`probe_dependence_map.py`・`probe_direction.py`・`probe_tracking.py`・`probe_pruning.py`（ヤコビ積を取るのでモデルを走らせる），`rank_components.py`（事前学習の重みで損失の勾配を取る），`probe_drift.py`（加工した画像でモデルを走らせ直す）である．残る16本はモデルを走らせない．`probe_bypass.py` を除いて重みも要らないので，GPU の無い機でも回せる．ただし6本（`audit_dataset.py`・`probe_signature.py`・`probe_operators.py`・`stratify_by_frequency.py`・`summarize_sweep.py`・`probe_bypass.py`）は GQA の質問ファイルを読むので，それを置いた機で回す．分析の21本（`train.py`・`sweep.py`・`generate.py`・`update_poster.py`・`update_progress.py`・`check_tidy.py` を除いたもの）は，それぞれ自分と同じ名前の JSON を `analyses/` に書く（`probe_signature.py` → `analyses/probe-signature.json`．`probe_drift.py` は問ごとの距離を，`rank_components.py` は部品ごとの重要度を，同じ名前の `.pt` にも書く）．どの実験を読むかは `taskalign/analysis/experiment.py` の `TIMESTAMP` が決める（§8.1 で足した乱数種 45・46 のバッチは `ADDED_TIMESTAMP`）．研究文書 §4.4・§5・A.1〜A.4・A.6 を出す9本（`summarize_runs.py`・`probe_signature.py`・`probe_operators.py`・`stratify_by_frequency.py`・`probe_bypass.py`・`probe_bypass_pullback.py`・`probe_dependence.py`・`probe_drift.py`・`normalize_drift.py`）は，引数 `retake` を付けると，取り直しの組（乱数種 42–46 の3群．`RETAKE_RUNS`）を読み，`analyses/retake/` に書く．付けなければ，研究文書が引く値を出したこれまでの run を読む．`sweep.py` が学習した run（層・強さ・位置・方向・残す部品を変えたもの）は，timestamp を書き写さなくても，分析の側が variant の名前から見つける（`finished_timestamp`）．`probe_bypass.py`・`probe_bypass_pullback.py`・`probe_dependence.py`・`probe_dependence_map.py`・`probe_direction.py`・`probe_tracking.py`・`probe_pruning.py`・`probe_drift.py` の8本は学習済みの重みを要求する（後述）．
 
 `train.py` と `sweep.py` は run の建て方を共有する——`taskalign/training/run.py` の `Settings` と `run_training` である．既定値が報告した実験の値なので，**sweep は変える設定だけを書き，残りが同じであることが目で見える．** `train.py` は冒頭の `DEBUG = True` で，`sweep.py` は `--debug` で，全分割を切り詰めた短い試走になり，数分で配線を確かめられる．`sweep.py` は run を1本ずつ別のプロセスで学習する——run は終わってもホストのメモリを返しきらず，同じプロセスの2本目は1本目の残りを抱えて始まるので，最後の評価の冒頭の山が，移行前の実行機の RAM（30GB と swap 7GB）を越えた．プロセスが終われば，何が抱えていたにせよ全部が返る．山の中身は特定していない．
 
@@ -95,25 +99,33 @@ python scripts/check_tidy.py               # tmp/ の形と __pycache__ を確�
 
 **研究文書 §8 の六つのうち，§8.1 は走らせ終えた．§8.5 の第1歩（答えが依存する層と位置のマップ）と §8.4 の強さは，前のジョブで走らせ終えた（2026-11-25〜26）．** 同じジョブの §8.5 の第2歩（マップが選んだ位置への掛け直し）は，6本のうち1本（proposal・乱数種 42）まで学習した．2本目が最後の評価の冒頭でメモリが足りずにカーネルに止められ，ジョブごと落ちた（2026-11-26 11:31）．マップでは，第16層の質問を読み終えた6位置のうち依存が最大なのが整合した末尾の位置だったので，第2歩は規則どおり6位置すべてに掛ける．第1歩と強さの結果は，研究文書の §8.4・§8.5 に書き入れてある（2026-11-26）．
 
-**§8.5 の第3歩（答えを動かす方向に限った整合）と，学会で示した結果の取り直し（§5 と，それを支える §4.4・付録 A.1・A.4・A.6 を，付録 A.2・A.3 と合わせて，同じジョブで学習した3群から乱数種 42–46 の5本で出し直す）は，一つのジョブで走らせ終えた（2026-12-04〜08）．** 結果は研究文書の §8.5 第3歩と §8.7 に書き入れてある．**§8.5 の第4歩（答えを動かす方向を学習の途中で求め直しながら整合する）も走らせ終え（2026-12-14〜16），結果は研究文書の §8.5 第4歩に書き入れてある．** 下の段・始め方・プロンプトは，このジョブのものとして残す．
+**§8.5 の第3歩（答えを動かす方向に限った整合）と，学会で示した結果の取り直し（§5 と，それを支える §4.4・付録 A.1・A.4・A.6 を，付録 A.2・A.3 と合わせて，同じジョブで学習した3群から乱数種 42–46 の5本で出し直す）は，一つのジョブで走らせ終えた（2026-12-04〜08）．** 結果は研究文書の §8.5 第3歩と §8.7 に書き入れてある．**§8.5 の第4歩（答えを動かす方向を学習の途中で求め直しながら整合する）も走らせ終え（2026-12-14〜16），結果は研究文書の §8.5 第4歩に書き入れてある．** 下の表の `track`・`direction`・`retake` の段は，これらのジョブのものである．
 
-**次は §8.6（モデルを圧縮して冗長さを削ってから整合する）で，削る実装から要る．** その結果次第で研究の方向が変わるので，後に置いた §8.4 の層の項と §8.5 の第2歩の順序は，結果を見てから決め直す（2026-12-18 のゼミ．研究文書 §8 の冒頭）．§8.4 の層の項を走らせる前に，5本での読みの規則と，層の項で読む本数を決める．第2歩は比べる baseline と一緒に学習し直すので，`sweep.py position` で続きを走らせない．§8.2（稀な署名を表現の側で）にはまだスクリプトが無く，§8.3（答えの型のラベルで整合し，頑健性も測る）は新しい実装を要する．進捗報告を組む `update_progress.py` は，2026-11-27 のゼミで示した計画のままで，このジョブは組み直さない．ジョブは結果だけを記録し，次のゼミの資料は結果を見てから別に作る（本人の判断，2026-12-04）．
+**次は §8.6（モデルを圧縮して冗長さを削ってから整合する）で，実装してあり，未実行である．** 研究室機の GPU での `--debug` の試走も，まだである．結果次第で研究の方向が変わるので，後に置いた §8.4 の層の項と §8.5 の第2歩の順序は，結果を見てから決め直す（2026-12-18 のゼミ．研究文書 §8 の冒頭）．§8.4 の層の項を走らせる前に，5本での読みの規則と，層の項で読む本数を決める．第2歩は比べる baseline と一緒に学習し直すので，`sweep.py position` で続きを走らせない．§8.2（稀な署名を表現の側で）にはまだスクリプトが無く，§8.3（答えの型のラベルで整合し，頑健性も測る）は新しい実装を要する．進捗報告を組む `update_progress.py` は，2026-11-27 のゼミで示した計画のままで，このジョブは組み直さない．ジョブは結果だけを記録し，次のゼミの資料は結果を見てから別に作る（本人の判断，2026-12-04）．
 
 ```bash
 bash scripts/run_plan.sh check                # 機体が整っているかだけを見る（どの作業ツリーからでも）
-bash "$JOB"/scripts/run_plan.sh               # check → track（worktree から．下の始め方で）
-bash "$JOB"/scripts/run_plan.sh --debug       # check と track の試走．何も記録しない
+bash "$JOB"/scripts/run_plan.sh               # check → limit → compress（worktree から．下の始め方で）
+bash "$JOB"/scripts/run_plan.sh --debug       # その試走．何も記録しない
 bash "$JOB"/scripts/run_plan.sh direction     # 名指した段だけ
 ```
 
 | 段 | すること | 見込み（RTX 5090） |
 | --- | --- | --- |
-| `check` | パッケージが走らせた作業ツリーから読まれるか，GQA とリモートが揃っているか，ディスクの空きが 200GB 以上か（このジョブの重みで約180GB を使う．1 run が最良と最後の二つの checkpoint を約6GB ずつ残す）を確かめる | 数秒 |
+| `check` | パッケージが走らせた作業ツリーから読まれるか，GQA とリモートが揃っているか，ディスクの空きが 240GB 以上か（このジョブの重みで約216GB を使う．1 run が最良と最後の二つの checkpoint を約6GB ずつ残す）を確かめる | 数秒 |
+| `limit` | §8.6 の限界を探す．言語側の全注意ヘッドと MLP の全ニューロンの重要度を，事前学習の重みで 1,024 問から測る（`rank_components.py`．本走では，結果のファイルが既に在れば測り直さない）．乱数種 42 の baseline を，削らないモデルと，残す割合 75／50／25／12.5% のモデルで学習し（5回），どこまで削れるかを決める（`choose_pruning.py`）．試した割合で限界が挟めなければ，学習した run を記録してから，終了コード 3 で止まる | 約16時間 |
+| `compress` | §8.6 の表の行を決める．限界まで削ったモデルで3群を，削らないモデルで baseline と proposal を，乱数種 42–44 で学習する（15回のうち，乱数種 42 の baseline 2回は `limit` のものを使うので，13回）．5群の相対感度を測り（`probe_pruning.py`），正解率と合わせて行を決める（`summarize_pruning.py`．整合が効いたかの確認に，読み取り精度も出す） | 約42時間 |
 | `track` | 第4歩（走らせ終えた）．段の頭で，方向を固定する proposal として読む第3歩の5本（乱数種 42–46）の重みと，それぞれが固定した部分空間が在るかを確かめる．それから乱数種 42–46 のそれぞれで，$J(U_{32})$ を 500 ステップごとに求めて記録する baseline と，同じ間隔で自分の $J(U_{32})$ を求め直してその中で整合する proposal と ablation を学習する（3群 × 乱数種5つの15回）．方向を固定する群は学習せず，第3歩の run を読む．4群の相対感度と，学習後の部分空間を測り（`probe_tracking.py`），表の行・追うことの効果・終盤の動きの三つの読みを決める（`summarize_tracking.py`） | 約48時間 |
 | `direction` | 第3歩（走らせ終えた）．乱数種ごとに，baseline と方向を限らない proposal を学習し，baseline の重みから $J(U_{32})$ を求めてから，方向を限った proposal・ablation を学習する（乱数種 42–46 で20回）．4群の相対感度と，学習後に部分空間がどれだけ動いたかを測り（`probe_direction.py`），第3歩の表の行を決める（`summarize_direction.py`） | 約59時間 |
 | `retake` | 学会の結果の取り直し（走らせ終えた）．方向を限らない ablation を学習し（5回），§4.4・§5・A.1〜A.4・A.6 を出す分析9本を，引数 `retake` で3群の15 run に走らせ，`analyses/retake/` に書く | 約24時間 |
 
-`run_plan.sh` は，段の名を付けなければ `check` と `track` だけを走らせる．`direction` と `retake` の段は，同じコードで結果を測り直せるように残してある．名指せば走るが，済んだ run は学習し直さないので，測定だけをやり直す．
+`run_plan.sh` は，段の名を付けなければ `check`・`limit`・`compress` を走らせる．`track`・`direction`・`retake` の段は，同じコードで結果を測り直せるように残してある．名指せば走るが，済んだ run は学習し直さないので，測定だけをやり直す．
+
+`limit` と `compress` の見込みは，学習を1回 約3時間14分（`track` の15回の実時間の平均．方向の求め直しの約4分を含む）として，18回で計約58時間と数えた．部品は 0 に固定するだけで計算は減らないので，削ったモデルでも同じと見込む．重要度の測定と `probe_pruning.py`（15 run）の時間は，まだ測っていないので含めていない．
+
+`limit` が限界を決められずに止まったら，`analyses/choose-pruning.json` の `reading` を見る．`try_larger_shares` なら 75% と 100% のあいだを，`try_smaller_shares` なら 12.5% より小さい割合を，`taskalign/analysis/experiment.py` の `KEPT_SHARES` に足して commit し，その commit の worktree から始め直す．済んだ run は学習し直さず，重要度も測り直さない．並べる run は二つの commit から出ることになるが，二つの違いが `KEPT_SHARES` だけなら，run の学習に使うコードは同じである．足した割合について，半分ずつの問で選んだ部品の一致率は自動では出ない．`analyses/rank-components.pt` の `halves` から，`keep_masks` で求める．
+
+始め直すときに `check` が空きの不足で止まることがある．`check` は全 run ぶんの空きを求めるからである．残りの run ぶん（1本 約12GB）が空いていると確かめたら，段を `limit compress` と名指して始めれば，`check` は走らない．
 
 `track` の見込みのうち学習は，1回 約3時間4分（第3歩のジョブの平均）に，15回のどれも方向を求めるので1回あたり約4分を足して，計約47時間で数えた．約4分は，求め直し1回の 3.6〜3.7 秒（最初の1回だけ 4.5 秒）の 59 回分である．測った条件は本走と同じく，求める問が 64，学習のバッチが 32 である（2026-12-14．研究文書 §8.5 第4歩）．GPU のメモリの頂点（割り当て）は，求め直しのある学習で 11.8GB，無い学習で 11.5GB だった（同じ日に，12 ステップの学習と評価で）．分析は，ヤコビ積を取る `probe_tracking.py` が，相対感度を20 run で（このジョブの15 run と第3歩の5 run．1 run あたり約2分．§8.5 第1歩のマップの実測から），学習後の部分空間も同じ20 run で（1 run あたり十数秒）求め，合わせて1時間ほどである．`direction` と `retake` の見込みは，学習を1回 約2時間53分（それまでの run の実時間）で数えたものである．
 
@@ -145,9 +157,9 @@ cat /proc/$(cat "$(ls -t logs/run-plan-*.pid | head -1)")/cgroup   # …/app.sli
 
 ログは main の `logs/<NAME>.log` に落ち，冒頭の `━━` の行が，走らせたコードの hash（先頭7桁）と worktree を名乗る．ジョブが終わったら，main の作業ツリーで `git worktree remove ../taskalign-job-<commit の hash>` を打って worktree を外す（重みは `runs/` に残る）．
 
-**試走は `--debug` で，同じ始め方で走らせる．** 始め方のブロックのうち，`COMMIT` を試す commit に，`sh -c '…'` の中の `run_plan.sh` を `run_plan.sh --debug` に，`NAME` の末尾に `-debug` を足したものに替える．乱数種の先頭2つで，データを切り詰めて `*_debug` の名で学習し，分析は環境変数 `TASKALIGN_DEBUG=1` のもとで，試走の run だけを読んで `analyses/debug/` に書く（git に載らない）．ただし，`track` が学習しない方向を固定する proposal だけは，第3歩の run そのものを読む——段の頭の確かめは5本とも，分析は乱数種の先頭2つを読む（理由は `probe_tracking.py` の冒頭）．commit も push もしない．まだ commit していないコードを試すなら，worktree にその差分を写してから走らせる．終わったら，`runs/` と `snapshots/` の `*_debug` と，`analyses/debug/` をごみ箱へ送る．
+**試走は `--debug` で，同じ始め方で走らせる．** 始め方のブロックのうち，`COMMIT` を試す commit に，`sh -c '…'` の中の `run_plan.sh` を `run_plan.sh --debug` に，`NAME` の末尾に `-debug` を足したものに替える．乱数種の先頭2つ（`limit` は 42 だけ）で，データを切り詰めて `*_debug` の名で学習し，分析は環境変数 `TASKALIGN_DEBUG=1` のもとで，試走の run だけを読んで `analyses/debug/` に書く（git に載らない）．ただし，`track` が学習しない方向を固定する proposal だけは，第3歩の run そのものを読む——段の頭の確かめは5本とも，分析は乱数種の先頭2つを読む（理由は `probe_tracking.py` の冒頭）．commit も push もしない．まだ commit していないコードを試すなら，`git worktree add` の行までを先に打ち，worktree に差分を写してから，ブロックを初めから打ち直す．`--debug` の `limit` は，切り詰めた学習の正解率からは限界を読めないので，残す割合を最大の 75% として `compress` へ進む．終わったら，`runs/` と `snapshots/` の `*_debug` と，`analyses/debug/` をごみ箱へ送る．モデルは切り詰めないので，重みは試走でも1 run あたり約12GB と見込まれ，`limit` と `compress` の試走は13 run（約156GB）を残す．ごみ箱に在るあいだは空きが戻らないので，本走の `check` が求める 240GB に足りなければ，ごみ箱から試走の分を消す．
 
-**本走は，プロンプトを，見張り役（`claude-remote`）の Remote Control から開いたセッションに貼って始める．** 次は第4歩の本走に使ったもので，その本走は済んでいる．§8.6 のジョブを実装したら，そのプロンプトに差し替える．commit の hash は，試走を通したもの（2026-12-14）で埋めてある．実装と本走を二つのセッションに分けるのは，実装やプロンプトの誤りが数日の本走にそのまま入らないよう，本走の前に，本人が実装を確かめる区切りを置くためである（CLAUDE.md の提案の形 5）．
+**本走は，プロンプトを，見張り役（`claude-remote`）の Remote Control から開いたセッションに貼って始める．** 次は第4歩の本走に使ったもので，その本走は済んでいる．**§8.6 の本走には使わない**——研究室機での `--debug` の試走が通ってから，§8.6 の本走のプロンプトを別に確定させて，ここに差し替える．下の commit の hash は，第4歩の試走を通したもの（2026-12-14）である．実装と本走を二つのセッションに分けるのは，実装やプロンプトの誤りが数日の本走にそのまま入らないよう，本走の前に，本人が実装を確かめる区切りを置くためである（CLAUDE.md の提案の形 5）．
 
 ```text
 研究文書 §8 の冒頭が決めた次のジョブ——§8.5 第4歩（答えを動かす方向を，学習の途中で求め直しながら整合する）——の本走を，研究室機で始めて見張ってください．実装と GPU の試走は前のセッションで済み，commit fd1f4057c9a9c8d2a5a7cb8a15e816596116727b として push してあります．このセッションは，見張り役（`claude-remote`）が保つ Remote Control から開いたものです．
@@ -232,7 +244,7 @@ python scripts/update_progress.py
 | | |
 | --- | --- |
 | `config.json` | trainer に渡した引数だけ．taskalign 由来のもの（arm・align_weight・init_scale）は常に，train4all 由来のもの（seed・batch_size…）は既定から変えたときだけ載る |
-| `metrics/eval.json` | 群の identity（arm・seed・align_weight・align_pairing・phase）＋testdev の全指標 |
+| `metrics/eval.json` | 群の identity（arm・seed・align_weight・align_pairing・phase と，限った方向・追った方向・残した部品）＋testdev の全指標 |
 | `metrics/predictions.json` | 公式形式の予測．公式評価器で再採点できる |
 | `metrics/subspace.pt` | 方向を固定した run（研究文書 §8.5 第3歩）だけが持つ，整合を閉じ込めた固定の基底 `(H, 32)` と，それを求めた baseline の名 |
 | `metrics/tracked_subspaces.pt` | 方向を追った run（研究文書 §8.5 第4歩．baseline は記録だけ）だけが持つ，学習の途中で求めた基底 `(K, H, 32)`，求めたステップ，前回との主角の余弦の平均，求めるのに掛かった秒数 |
@@ -246,7 +258,7 @@ python scripts/update_progress.py
 
 **逆に言えば，重みは clone に付いてこない．** 本走9 run と §8.1 の6 run の `checkpoints/best.pth` は，それを回したマシン（`log.txt` の環境バナーによれば Ubuntu 26.04・RTX 5090）の `runs/` にしかない．`probe_bypass.py`・`probe_bypass_pullback.py`・`probe_dependence.py`・`probe_dependence_map.py`・`probe_drift.py` はこれを要求するので，そのマシンで走らせるか，重みを先に持ってくる．持ってくるなら，実行機の `runs/` の写しを USB（`E:\runs`）に置くか，置き場所を `$TASKALIGN_RUNS_ROOT` で名指しする——重みを読む側は run ごとに，`$TASKALIGN_RUNS_ROOT`・ローカルの `runs/`・`E:\runs` の順に探す（`taskalign/config.py` の `run_roots`）．
 
-`snapshots/` には10のバッチが在る．研究文書の主結果（§5）が報告するのは `20260829-134859` の9 run（3群 × 3 seed）で，分析スクリプトは，§8.1 の乱数種 45・46 も読む `probe_drift.py`・`normalize_drift.py` と，設定を振った run を読む `probe_dependence_map.py`・`summarize_sweep.py`・`summarize_relocation.py` と，§8.5 第3歩・第4歩の run を読む `probe_direction.py`・`summarize_direction.py`・`probe_tracking.py`・`summarize_tracking.py` を除いて，引数なしではこれしか読まない．`20261105-162351` の6 run は §8.1 で足した乱数種 45・46（3群 × 2 seed）で，主結果には入れず，`probe_drift.py`・`normalize_drift.py` だけが読む．`20260830-223056` の2 run は層を第8層・第24層に移した試走（研究文書 §A.5），`20261125-193824` の3 run は整合の強さを振ったもの（§8.4），`20261126-051822` の1 run は §8.5 第2歩の1本目で，`probe_dependence_map.py` と `summarize_sweep.py`・`summarize_relocation.py` が読む．§8.5 第3歩と学会の結果の取り直しのジョブの run は，`retake`（取り直しの3群）と `direction`（方向を限った2群）の名で，`20261204-201824`（`direction` の段の20 run）と `20261207-110121`（`retake` の段の5 run）に在り，`probe_direction.py`・`summarize_direction.py` と，引数 `retake` を付けた分析9本が読む．§8.5 第4歩のジョブの run は，`tracked`（方向を記録する baseline と，方向を追う proposal・ablation）の名で `20261214-172129`（15 run）に在り，`probe_tracking.py`・`summarize_tracking.py` が，方向を固定する proposal として第3歩の `direction` の proposal と並べて読む．`20260727-002344` の9 run は同じ実験を旧版のコードで走らせたもので，走り直す前の報告の記録として残してある．`20260714-033208` の3 run は seed を振る前の単一 seed の実験で，[presentations/](presentations/) の前期公開（2026-07-24）のポスターの裏付けとして残してある——**どちらも別の実行なので，数値が研究文書と一致しなくて当然である．**
+`snapshots/` には10のバッチが在る．研究文書の主結果（§5）が報告するのは `20260829-134859` の9 run（3群 × 3 seed）である．引数なしでこの9 run だけを読む分析は7本ある（`summarize_runs.py`・`probe_signature.py`・`probe_operators.py`・`stratify_by_frequency.py`・`probe_bypass.py`・`probe_bypass_pullback.py`・`probe_dependence.py`）．§8.6 の3本（`choose_pruning.py`・`probe_pruning.py`・`summarize_pruning.py`）が読む run は，まだ無い．`audit_dataset.py` と `rank_components.py` は run を読まない．`20261105-162351` の6 run は §8.1 で足した乱数種 45・46（3群 × 2 seed）で，主結果には入れず，`probe_drift.py`・`normalize_drift.py` だけが読む．`20260830-223056` の2 run は層を第8層・第24層に移した試走（研究文書 §A.5），`20261125-193824` の3 run は整合の強さを振ったもの（§8.4），`20261126-051822` の1 run は §8.5 第2歩の1本目で，`probe_dependence_map.py` と `summarize_sweep.py`・`summarize_relocation.py` が読む．§8.5 第3歩と学会の結果の取り直しのジョブの run は，`retake`（取り直しの3群）と `direction`（方向を限った2群）の名で，`20261204-201824`（`direction` の段の20 run）と `20261207-110121`（`retake` の段の5 run）に在り，`probe_direction.py`・`summarize_direction.py` と，引数 `retake` を付けた分析9本が読む．§8.5 第4歩のジョブの run は，`tracked`（方向を記録する baseline と，方向を追う proposal・ablation）の名で `20261214-172129`（15 run）に在り，`probe_tracking.py`・`summarize_tracking.py` が，方向を固定する proposal として第3歩の `direction` の proposal と並べて読む．`20260727-002344` の9 run は同じ実験を旧版のコードで走らせたもので，走り直す前の報告の記録として残してある．`20260714-033208` の3 run は seed を振る前の単一 seed の実験で，[presentations/](presentations/) の前期公開（2026-07-24）のポスターの裏付けとして残してある——**どちらも別の実行なので，数値が研究文書と一致しなくて当然である．**
 
 **2026-08-30 までの run の名前と `log.txt` の時刻は，実際より先を指している．** 実行機の時計が進んでいたためで，修理したときの記録では約9時間である（確かめられるのは向きだけ——`20260830-223056` の2 run は，名前の時刻より前の 2026-08-30 19:23 に記録されている）．名前は識別子であって測定値ではないので，直していない．時計は 2026-08-30 に NICT へ同期させてあり（実行機の `/etc/chrony/sources.d/nict.sources` と `/etc/chrony/conf.d/authselectmode.conf`．理由はそのコメントにある），`20261105-162351` の名前は実時刻である．
 
@@ -269,7 +281,7 @@ taskalign/
   pairwise.py        pairwise_cosine / pairwise_equal（損失と指標の共有土台）/ principal_cosines・mean_principal_cosine（二つの部分空間の主角の余弦と，その平均）
   training/          ── 実験を回す
     run.py             Settings / run_training — 1 run の建て方．train.py と sweep.py が共有
-    trainer.py         Trainer — train4all の BaseTrainer を実装．3群の定義（Arm）と，整合を閉じ込める固定の部分空間（Subspace）と，学習の途中で部分空間を求め直す口（Tracker）はここ
+    trainer.py         Trainer — train4all の BaseTrainer を実装．3群の定義（Arm）と，整合を閉じ込める固定の部分空間（Subspace）と，学習の途中で部分空間を求め直す口（Tracker）と，削って残す部品（Pruning）はここ
     losses.py          supervised_contrastive_loss
     metrics.py         Evaluator — run が測る数値は，§8.5 第4歩の部分空間を除いてすべてここ．公式 GQA 評価器もここから
     logit_scale.py     LogitScale — 学習可能な温度
@@ -279,17 +291,18 @@ taskalign/
     subspaces.py       部分空間の中と外で読み，同じ幅のランダムな対照と突き合わせる
     jacobian.py        第16層から読み出しへのベクトル–ヤコビ積．§A.4 第2段・第3段と §8.5 第3歩・第4歩の部分空間が共有する（要 checkpoints・GPU）
     dependence.py      相対感度を全層・全位置で測ってプロンプトの並びに揃え，次に整合を掛ける位置を選ぶ（要 checkpoints・GPU）．§8.5 第2歩・第3歩・第4歩の表の行もここで決める
+    components.py      言語側の部品（注意ヘッドと MLP のニューロン）の重要度を測り，残す部品・残す割合・§8.6 の表の行を決める（重要度の測定だけ GPU が要る）
     perturbations.py   Wani らの画像の加工（付録 A.6 の族と値どおり．指示文だけ逸脱）と，同じ質問に別の画像を付ける対照
     drift.py           加工の前後で表現がどれだけ動くかを，対照に対する比と Cohen's d で測る（要 checkpoints・GPU）
     statistics.py      平均±標準偏差・対にした差・信頼区間——seed のまとめ方の唯一の定義
-  models/            SmolVLM + SmolVLMProcessor（プロンプト構築・ラベルマスク・表現のプール）
+  models/            SmolVLM + SmolVLMProcessor（プロンプト構築・ラベルマスク・表現のプール・部品の枝刈り）
   data/
     gqa.py             GQADataset / MPerSignatureSampler / task_signature / build_gqa_dataloader
     _gqa_eval.py       GQA 公式評価器（上流＋局所パッチ．読み方は冒頭のヘッダ）
   utils/             JSON の読み書き・run ディレクトリ名
 scripts/
   train.py                  3群を SEEDS の各 seed で本走．回す範囲は冒頭の定数，run の中身は Settings
-  sweep.py                  報告した実験が固定した設定を1つだけ振る（整合の強さ・層・位置・方向・方向を追う整合）．報告した3群の取り直しもここ
+  sweep.py                  報告した実験が固定した設定を1つだけ振る（整合の強さ・層・位置・方向・方向を追う整合・圧縮）．報告した3群の取り直しもここ
   generate.py               モデルが読み込めて受け答えするかだけを見る最小の確認
   audit_dataset.py          研究文書が語るデータ側の数値を一度に出す（本走に依存しない）
   summarize_runs.py         9 run の記録から研究文書が語る run 側の数値を一度に出す
@@ -306,15 +319,19 @@ scripts/
   summarize_direction.py    その相対感度と正解率から，§8.5 第3歩の表の行を決める
   probe_tracking.py         方向を追った run と固定した run の相対感度と，学習後の部分空間を測る（要 checkpoints・GPU）
   summarize_tracking.py     その相対感度と正解率と，学習中の部分空間の動きから，§8.5 第4歩の三つの読みを決める
+  rank_components.py        事前学習のモデルで，言語側の部品ごとの重要度を測る（要 GPU）
+  choose_pruning.py         残す割合ごとの baseline の正解率から，どこまで削れるかを決める
+  probe_pruning.py          削ったモデルと削らないモデルの run の相対感度を測る（要 checkpoints・GPU）
+  summarize_pruning.py      その相対感度と正解率から，§8.6 の表の行を決める
   probe_drift.py            画像を加工したとき表現がどれだけ動くかを，5本の乱数種で群間で比べる（要 checkpoints・GPU）
   normalize_drift.py        その距離を，対照の分布の形と別の比の作り方で読み直す
   update_poster.py          その結果を，§8.1 の読みとともにポスターの3.3節へ書く（torch 不要）
   update_progress.py        analyses/ にある結果から，11/27 の進捗報告を組む（torch 不要）
-  run_plan.sh               §8 の冒頭が決めたジョブ（§8.5 第4歩・第3歩と学会の結果の取り直し．どれも走らせ終えた）を，固定した worktree から走らせ，段ごとに記録する
+  run_plan.sh               §8 の冒頭が決めたジョブ（次の §8.6 と，走らせ終えた §8.5 第4歩・第3歩・学会の結果の取り直し）を，固定した worktree から走らせ，段ごとに記録する
   check_tidy.py             tmp/ の形と __pycache__ を確かめる（CLAUDE.md の決まりの機械の検査）
 ```
 
-**`taskalign/` は，実験を回す側と，済んだ実験を読む側に分かれる．** `train.py`・`sweep.py` は `training/` を，分析の17本は `analysis/` を使う——だから import がそのスクリプトの立ち位置を語る（`generate.py` はモデルを読むだけ，`update_poster.py`・`update_progress.py` は資料を書くだけ，`check_tidy.py` は tmp/ を見るだけなので，どれも要らない）．`sweep.py` だけは両方を使う——どの run が済んでいるかと，マップが選んだ位置を `analysis/` から読み，§8.5 第3歩・第4歩の部分空間を `analysis/` で求める（第4歩の学習の途中で求め直す関数も，`analysis/` が作って `training/` に渡す）．`analysis/` のうち学習済みの重みと GPU を要するのは `jacobian.py`・`dependence.py`・`drift.py` で，重みだけを読む口は `experiment.py` にある．残りはノートPCで完結する（`normalize_drift.py` は Cohen's d を `training/` の `metrics.cohens_d` から借りる）．
+**`taskalign/` は，実験を回す側と，済んだ実験を読む側に分かれる．** `train.py`・`sweep.py` は `training/` を，分析の21本は `analysis/` を使う——だから import がそのスクリプトの立ち位置を語る（`generate.py` はモデルを読むだけ，`update_poster.py`・`update_progress.py` は資料を書くだけ，`check_tidy.py` は tmp/ を見るだけなので，どれも要らない）．`sweep.py` だけは両方を使う——どの run が済んでいるかと，マップが選んだ位置を `analysis/` から読み，§8.5 第3歩・第4歩の部分空間を `analysis/` で求める（第4歩の学習の途中で求め直す関数も，§8.6 で残す部品のマスクも，`analysis/` が作って `training/` に渡す）．`analysis/` のうち学習済みの重みと GPU を要するのは `jacobian.py`・`dependence.py`・`drift.py`，事前学習の重みと GPU を要するのは `components.py` の重要度の測定で，重みだけを読む口は `experiment.py` にある．残りはノートPCで完結する（`normalize_drift.py` は Cohen's d を `training/` の `metrics.cohens_d` から借りる）．
 
 **機構は，この研究の中身に依存しない．** 別の研究に持っていくとき差し替わるのは3つだけ——**ファイルがどこにあるか**（`config.py`），**1 run をどう建てるか**（`training/run.py`），**どの実験を報告するか**（`analysis/experiment.py` の `TIMESTAMP`・`ADDED_TIMESTAMP` と，run の組 `RunSet`）．残りはすべてパスを引数で受け取り，実験を名指ししない．だから `taskalign/` で `cfg` を import するのは後の2つと，済んだ実験の重みを読み直す `analysis/jacobian.py` だけで，機構は一つも import しない——`data`・`models`・`types`・`pairwise` と，`training/` の残り（`trainer.py`・`losses.py`・`metrics.py`・`logit_scale.py`）のどこにも `cfg` は無い．`taskalign/__init__.py` が何も再輸出しないのも同じ理由で，`import taskalign` がマシン固有のパスを束縛しないためである．
 
@@ -324,15 +341,17 @@ scripts/
 
 **置くのは，学習・検証と，環境が整っているかの最小の確認に要るコードだけ．** ほかのスクリプトの出力に含まれる情報を再計算するだけのものは持たない．ルート直下のディレクトリ名は小文字の複数形の名詞にする．
 
-**run が測る数値は，§8.5 第4歩の部分空間を除いて，`metrics.py` だけを見ればいい．** デコードも採点も表現の比較も公式評価器もそこにあり，`Evaluator.measure()` が1バッチの，`Evaluator.report()` がエポック全体の測定値を返す．Trainer が足すのは自分が組んだ目的関数の内訳（`lm_loss`・`align_loss`・`temperature`）だけで，モデルを測ることはしない．**`analysis/` が測るのはこれの例外ではない**——問うのは run が残したもの（表現・予測・重み）であって，走っているモデルではない．ただし，§8.5 第4歩の部分空間だけは走っているモデルから求める．求めるのは `analysis/` の `answer_tracker` で，Trainer はその基底を整合の射影に使い，前回との主角の余弦の平均とともに `metrics/tracked_subspaces.pt` に残す．
+**run が測る数値は，§8.5 第4歩の部分空間を除いて，`metrics.py` だけを見ればいい．** デコードも採点も表現の比較も公式評価器もそこにあり，`Evaluator.measure()` が1バッチの，`Evaluator.report()` がエポック全体の測定値を返す．Trainer が足すのは自分が組んだ目的関数の内訳（`lm_loss`・`align_loss`・`temperature`）だけで，モデルを測ることはしない．**`analysis/` が測るのはこれの例外ではない**——問うのは run が残したもの（表現・予測・重み）であって，走っているモデルではない．相対感度のように重みからモデルを動かす測定も，済んだ run の重みを問うている．`analysis/` がモデルを動かして求める値のうち，済んだ run の重みに依らないものは，二つだけある．一つは §8.6 の部品の重要度で，学習の前に，事前学習のモデルから求める（`component_importance`）．もう一つは §8.5 第4歩の部分空間で，走っているモデルから求める．求めるのは `analysis/` の `answer_tracker` で，Trainer はその基底を整合の射影に使い，前回との主角の余弦の平均とともに `metrics/tracked_subspaces.pt` に残す．
 
 **モデルは `models/` を足すだけで差し替わる．** `types.py` の `VLM` / `VLMProcessor` プロトコルが唯一の契約で，`VLMOutput["representation"]`——整合する層と位置の組ごとにプールした `(B, L, H)`——を返せば，loader も損失も指標も Trainer もそのまま動く．
 
 **整合を表現の一部だけに掛ける差し込み口は `Trainer._project`** である．方向を固定する run（§8.5 第3歩．第4歩はその proposal を読む）では，固定の部分空間の基底への座標を損失に渡す（`Settings.align_subspace` がその幅を決め，基底そのものは `run_training(subspace=…)` で渡す）．方向を追う run（§8.5 第4歩）では，`Trainer.on_step_start` が学習の 1, 501, 1001, … ステップ目に $J(U_{32})$ を求め直し，射影をそれに差し替える．求めるときの重みは schedule-free の評価側のもので，モデルは評価モードにする．`Settings.track_subspace` が幅を，`Settings.track_every` が間隔を決め，求める関数は `run_training(tracker=…)` で渡す．方向を追う baseline は整合を掛けないので，求めた基底を記録するだけである．ほかの run では，表現をそのまま返す．射影は**学習しない**——学習可能にすると射影の側を動かすだけで損失を満たせてしまい，仮説が反証不能になる．方向を追う run でも，基底を替えるのは測定であって損失の勾配ではないので，二つの測定のあいだの射影は固定のままである．渡した基底は run の `metrics/subspace.pt` に，求めた基底は `metrics/tracked_subspaces.pt` に残る．
 
-**レバーは三つある．** 層を選ぶ側（`Settings.layers`）は，`sweep.py layer` が第8層・第24層を seed 42 で走らせてある．位置を選ぶ側（`Settings.positions`）は，プロンプトの末尾から数えた位置を渡す．`sweep.py position` は，マップの選んだ位置（6位置すべて）に掛けて，proposal と ablation を乱数種3つずつ学習する．6本のうち1本まで済んでいる．方向を限る側には二通りある．方向を固定する `Settings.align_subspace` には，`sweep.py direction` が乱数種ごとに baseline を学習してから，その重みで $J(U_{32})$ を求めて渡す（走らせ終えた）．方向を追う `Settings.track_subspace` では，`sweep.py track` が $J(U_{32})$ を学習の途中で求め直させる（走らせ終えた）．複数の層に同時に掛ける学習は，`Settings.layers` に複数の層を渡せば走る（場所ごとの損失の平均）．こちらは実装してあり，未実行である．分析の側は一つの層に掛けた run しか読まない（`analysis/experiment.py` の `constrained_layer` が断る）ので，読むには手を入れる．複数の位置に掛けた run では，`representations` が最初の位置の表現を返す．
+**整合の場所を変えるレバーは三つある．** 層を選ぶ側（`Settings.layers`）は，`sweep.py layer` が第8層・第24層を seed 42 で走らせてある．位置を選ぶ側（`Settings.positions`）は，プロンプトの末尾から数えた位置を渡す．`sweep.py position` は，マップの選んだ位置（6位置すべて）に掛けて，proposal と ablation を乱数種3つずつ学習する．6本のうち1本まで済んでいる．方向を限る側には二通りある．方向を固定する `Settings.align_subspace` には，`sweep.py direction` が乱数種ごとに baseline を学習してから，その重みで $J(U_{32})$ を求めて渡す（走らせ終えた）．方向を追う `Settings.track_subspace` では，`sweep.py track` が $J(U_{32})$ を学習の途中で求め直させる（走らせ終えた）．複数の層に同時に掛ける学習は，`Settings.layers` に複数の層を渡せば走る（場所ごとの損失の平均）．こちらは実装してあり，未実行である．分析の側は一つの層に掛けた run しか読まない（`analysis/experiment.py` の `constrained_layer` が断る）ので，読むには手を入れる．複数の位置に掛けた run では，`representations` が最初の位置の表現を返す．
 
-**研究文書 §8.3 と §8.6 が計画する学習は，未実装である．** §8.3 の答えの型をラベルにする学習と，§8.6 の枝刈り（言語側の注意ヘッドと MLP の中間のニューロンを，答えの損失の勾配で測った重要度で選んで削る．基準は研究文書 §8.6 で選んだ）である．
+**モデルの部品を削る口は `SmolVLM.prune`** である．言語側の注意ヘッドと MLP の中間のニューロンのうち，マスクの外のものの出力を 0 に固定する（研究文書 §8.6）．出力の射影に入る手前で掛けるので，削った部品の重みには勾配が流れない．マスクはモデルのバッファなので，checkpoint に重みと一緒に残り，`trained_model` は読み戻すときに同じ部品を削る．`Settings.keep` が残す割合を決め，マスクは `run_training(pruning=…)` で渡す．`sweep.py limit` と `sweep.py compress` が使う（実装してあり，未実行）．
+
+**研究文書 §8.3 が計画する学習——答えの型をラベルにして整合する——は，未実装である．**
 
 ## 研究文書の記述は，コードのどこか
 
@@ -357,6 +376,7 @@ scripts/
 | 選んだ位置への掛け直しと，表の行（§8.5 第2歩） | `sweep.py position` が proposal と ablation を学習し，`probe_dependence_map.py position` がその位置の相対感度を測り，`summarize_relocation.py` が乱数種を対にした四つの差（相対感度と正解率の，proposal − baseline と proposal − ablation）から行を決める．掛けた位置の分離度も `eval.json` から並べる |
 | 答えを動かす方向に限った整合と，表の行（§8.5 第3歩） | `sweep.py direction` が乱数種ごとに baseline を学習し，その重みから $J(U_{32})$ を検証用の分割の 64 問で求め（`analysis/jacobian.py` の `answer_subspace`．答えの語彙は §A.4 と同じ報告用データのもの），`Trainer._project` がその座標を整合損失に渡す．`probe_direction.py` が4群の相対感度を §A.4 第3段と同じ測り方で測り，学習後に求め直した $J(U_{32})$ と固定したものとの主角の余弦を，baseline どうしの目安と並べる．`summarize_direction.py` が四つの差から行を決める（`analysis/dependence.py` の `outcome`．第2歩と共有）．語彙を報告用データにした根拠の数（ほかの分割の語彙で作った $U_{32}$ の隔たり）は `audit_dataset.py` が出す．研究室機で走らせ終えた（2026-12-04〜07） |
 | 答えを動かす方向を追いながら掛ける整合と，三つの読み（§8.5 第4歩） | `sweep.py track` が乱数種ごとに，baseline と，方向を追う proposal と ablation を学習する（15回）．3群とも，`Trainer.on_step_start` が学習の 500 ステップごとに（最初は1ステップ目，事前学習の重み），schedule-free の評価側の重みで $J(U_{32})$ を求め直す（求める関数は `analysis/jacobian.py` の `answer_tracker`．問と答えの語彙は第3歩と同じ）．proposal と ablation は整合の射影をそれに差し替え，baseline は記録だけする．方向を固定する proposal は学習せず，第3歩の run（`direction` の proposal）を読む（本人の判断，2026-12-14）．`run_plan.sh` は段の頭で，その5本の重みと固定した部分空間が在るかを確かめる．`probe_tracking.py` は，4群の相対感度を第3歩と同じ測り方で測り，学習後に求め直した $J(U_{32})$ を突き合わせる——方向を固定した proposal のものは固定した部分空間と（目安はこのジョブの baseline どうし），方向を追った run のものはその run が最後に求めた基底とである．`summarize_tracking.py` は三つの読みを決める．表の行（`analysis/dependence.py` の `outcome`）と，追う proposal − 固定する proposal と，終盤の動きである．終盤の動きは，部分空間が1回に動いた量（1 − 前回との主角の余弦の平均）を最後の15回で平均し，追う proposal − baseline から読む．序盤（最初の15回）の動きと ablation の動きは，横に並べるだけである．研究室機で走らせ終えた（2026-12-14〜16） |
+| 部品の重要度，どこまで削るか，削ったモデルでの整合と表の行（§8.6） | `rank_components.py` が，問ごとの答えの損失を部品の係数で微分し（`SmolVLM.component_gradients`），絶対値の平均を重要度として書く．`sweep.py limit` が残す割合ごとの baseline を学習し，`choose_pruning.py` が限界を決める（`analysis/components.py` の `choose_share`．許す低下 1.14pt は `ACCURACY_MARGIN`）．`sweep.py compress` がその割合で3群を，削らないモデルで baseline と proposal を学習する．`probe_pruning.py` が相対感度を §A.4 第3段と同じ測り方で測り，`summarize_pruning.py` が変化率と交互作用を作って行を決める（`pruned_outcome`）．こちらで決めた設定と理由は `components.py` の冒頭にもある．実装してあり，未実行 |
 | 学会で示した結果の取り直し（§8.7） | `sweep.py direction` と `sweep.py retake` が3群を乱数種 42–46 で学習し（variant `retake`），§4.4・§5・A.1〜A.4・A.6 の分析9本が引数 `retake` でそれを読んで `analyses/retake/` に書く（`analysis/experiment.py` の `RunSet`・`chosen_runs`）．5本での値・乱数種を対にした区間・乱数種ごとの符号までを出し，5本での読みの規則は持たない．研究室機で走らせ終えた（2026-12-04〜08） |
 | 「利用が伴っていない」の測定・第1段（§A.4） | `probe_bypass.py`——checkpoint の出力層から答えの**先頭トークン**の行を抜き，中心化した主成分 $m$ 本を $U$ とする．表現を $U$ の中と外へ射影して同じプローブを掛け，**中と外の両方**を同次元のランダム直交基底と比べる．部分空間の道具は `analysis/subspaces.py` にあり，第2段と共有する |
 | 「利用が伴っていない」の測定・第2段（§A.4） | `probe_bypass_pullback.py`——部分空間 $U$ の各方向をベクトル–ヤコビ積で第16層へ引き戻し（`SmolVLM.readout_from_site` が site と読み出しを微分可能なまま返す），直交化して $U$ の代わりに使う．引き戻す前後の cos も測る——1 に近ければ第1段の近似は正しかったことになる（実際は 0.2 台だった） |
@@ -372,8 +392,9 @@ scripts/
 | データについて（分割・署名・演算子・語彙） | `audit_dataset.py` |
 | 9 run の記録について（幾何・損失・正解率・実行時間） | `summarize_runs.py` |
 | 保存済みの表現・距離に新しく問うこと | `probe_signature.py`・`probe_operators.py`・`probe_bypass.py`・`stratify_by_frequency.py`・`normalize_drift.py` |
-| 重みを走らせ直して新しく問うこと（引き戻し・相対感度・そのマップ・頑健性） | `probe_bypass_pullback.py`・`probe_dependence.py`・`probe_dependence_map.py`・`probe_direction.py`・`probe_tracking.py`・`probe_drift.py` |
-| 報告した9 run の外の run について（強さ・層・位置・方向を変えたもの） | `summarize_sweep.py`・`summarize_relocation.py`・`summarize_direction.py`・`summarize_tracking.py` |
+| 重みを走らせ直して新しく問うこと（引き戻し・相対感度・そのマップ・頑健性） | `probe_bypass_pullback.py`・`probe_dependence.py`・`probe_dependence_map.py`・`probe_direction.py`・`probe_tracking.py`・`probe_pruning.py`・`probe_drift.py` |
+| 事前学習のモデルについて（部品の重要度） | `rank_components.py` |
+| 報告した9 run の外の run について（強さ・層・位置・方向・残す部品を変えたもの） | `summarize_sweep.py`・`summarize_relocation.py`・`summarize_direction.py`・`summarize_tracking.py`・`choose_pruning.py`・`summarize_pruning.py` |
 | seed のまとめ方（平均・spread・区間） | `analysis/statistics.py`——上のどれもがここを通る |
 
 **要約統計を各スクリプトで書き直さない．** 平均・標準偏差・対にした差・信頼区間は `analysis/statistics.py` にしかない——二つのスクリプトが別々に区間を作れば，同じ文書の中で同じ括弧が二つの意味を持つ．
