@@ -1,0 +1,93 @@
+{
+    "config": {
+        "arm": "baseline",
+        "seed": 42,
+        "align_weight": 0.0,
+        "align_pairing": "signature",
+        "layers": [
+            16
+        ],
+        "positions": [
+            -1
+        ],
+        "align_subspace": null,
+        "track_subspace": null,
+        "pruning": null,
+        "phase": "testdev"
+    },
+    "test_metrics": {
+        "loss": 0.6685738883025265,
+        "lm_loss": 0.6685738883025265,
+        "intra_sim": 0.9470925294807557,
+        "inter_sim": 0.9198463144524147,
+        "separation": 0.027246215028341025,
+        "separation_d": 0.8341292737453925,
+        "accuracy": 0.5314584284337593
+    },
+    "official_gqa": {
+        "binary": 70.99,
+        "open": 38.12,
+        "accuracy": 53.2,
+        "distribution": 2.07,
+        "scored": 12578.0,
+        "skipped": 0.0,
+        "accuracy_per": {
+            "structural_type": {
+                "choose": 76.44,
+                "compare": 57.89,
+                "logical": 68.89,
+                "query": 38.12,
+                "verify": 73.36
+            },
+            "semantic_type": {
+                "attr": 61.09,
+                "cat": 44.04,
+                "global": 49.68,
+                "obj": 75.71,
+                "rel": 44.29
+            },
+            "steps_number": {
+                "1": 68.35,
+                "2": 47.01,
+                "3": 56.31,
+                "4": 62.55,
+                "5": 68.86,
+                "6": 87.8,
+                "7": 100.0,
+                "8": 100.0,
+                "9": 100.0
+            },
+            "words_number": {
+                "3": 37.09,
+                "4": 46.19,
+                "5": 41.01,
+                "6": 48.94,
+                "7": 52.8,
+                "8": 51.56,
+                "9": 58.0,
+                "10": 58.69,
+                "11": 56.84,
+                "12": 61.76,
+                "13": 59.09,
+                "14": 62.9,
+                "15": 62.45,
+                "16": 64.1,
+                "17": 56.38,
+                "18": 68.42,
+                "19": 67.44,
+                "20": 53.12,
+                "21": 63.16,
+                "22": 58.33,
+                "23": 50.0,
+                "24": 100.0,
+                "25": 100.0
+            }
+        }
+    },
+    "representation_stability": {
+        "intra_sim": 0.9443234205245972,
+        "inter_sim": 0.9192943572998047,
+        "separation": 0.02502906322479248,
+        "separation_d": 0.7453354597091675
+    }
+}
