@@ -10,7 +10,7 @@ GQA の各質問には functional program が付いている．その**演算子
 | --- | --- |
 | [.claude/context.md](.claude/context.md) | **研究文書**．問い・手法・検証方法・結果・答え・次の一手．これ1本で研究が分かる |
 | [.claude/context-philosophy.md](.claude/context-philosophy.md) | 上を**どう書くか**の原則．研究の中身には依存しない |
-| [.ledger/](.ledger/) | 研究文書のうち，後の仕事を縛る決定・制約・未決の問いの要点．Claude Code の会話の始めに，全文か題の一覧が渡る |
+| [.ledger/](.ledger/) | 研究の中身のうち，後の仕事を縛る決定・制約・未決の問いの要点．Claude Code の会話の始めに，全文か題の一覧が渡る |
 | [references/](references/) | 論文の要約．1本につき1ファイル．研究文書が引く論文と，引いていないが関連する論文の両方がある．目録は [references/README.md](references/README.md)，要約を作っていない文献の調べは `references/novelty-check.md` |
 | [papers/](papers/) | 論文の原稿（学会予稿・修士論文）．組版の決め事は [papers/principles.md](papers/principles.md)，予稿の書式検査は `papers/pcsj-imps-2026/check.py` |
 | [presentations/](presentations/) | 発表の成果物（ゼミ・学会）と，その作り方の原則（`principles.md`）．成果物は作った時点の記録であって，最新の結果ではない．学会発表の手引き（`…_設計と実装.md`・`…_想定問答.md`）は，処理の中身と想定される質問への答えを口頭で説明できる形にまとめたもの．`…_質疑.md` は，当日に受けた質問を発表者の聞き取りのまま残し，研究文書で測ったことと測っていないことを添えたもの |
