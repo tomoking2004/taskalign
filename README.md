@@ -240,7 +240,7 @@ python scripts/update_progress.py
 | `metrics/epoch_metrics.json`・`metrics/step_metrics.json`・`plots/` | 学習中に記録した指標の推移．JSON と，同じものを描いた PNG |
 | `checkpoints/best.pth` | val accuracy が最良のエポックの重み．extras にモデルの checkpoint・層・attention 実装・loader の設定 |
 | `log.txt` | 実行の記録．冒頭近くに環境バナーがあり，マシンに続けて結果を決めるライブラリの版が載る（`transformers`・`train4all`・`schedulefree`，そして入っていれば `flash-attn`） |
-| `dashboard.html`・`dashboard_data.json` | 学習中のライブ表示と，それが描くデータ．Environment パネルはバナーと同じものを読む |
+| `dashboard.html`・`dashboard_data.json` | 学習中のライブ表示と，それが描くデータ．Environment パネルはバナーと同じものを読む．学習が始まるとブラウザで開くが，Claude Code から始めた run では開かない（ファイルは残る） |
 
 **同じものの写しが，`checkpoints/` だけを抜いて `snapshots/` の同じ run 名の下にも落ちる．** 重みを落とせば1 run は数十MB——上の表のうち `checkpoints/best.pth` 以外は全部こちらに在るので，git がそのまま追跡でき，push すれば結果は GitHub からも読める．エポックごとと最終評価の直後に，変わったファイルだけを原子的に置き換えて更新するので，走っている最中に掴んでも写しは丸ごと揃っている．
 

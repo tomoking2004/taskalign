@@ -15,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from typing import Any
 
-from train4all import Phase
+from train4all import DashboardConfig, Phase
 from train4all.utils import empty_cuda_cache
 
 from ..config import cfg
@@ -152,6 +152,7 @@ def run_training(
         pbar_metric_names=["accuracy", "loss"],
         debug_mode=settings.debug,
         use_dashboard=True,
+        dashboard_config=DashboardConfig(open_on_start=cfg.opens_dashboard),
         gqa_questions_path=cfg.gqa.testdev_questions,
     )
 

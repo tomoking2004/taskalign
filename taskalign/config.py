@@ -85,6 +85,15 @@ class Config:
         return os.environ.get("TASKALIGN_DEBUG") == "1"
 
     @property
+    def opens_dashboard(self) -> bool:
+        """Whether a run opens its dashboard in a browser: not when Claude Code started it.
+
+        Claude Code sets $CLAUDECODE in every shell it runs. A run started from there is
+        read from its log, and the pages it opened would only pile up on the screen.
+        """
+        return "CLAUDECODE" not in os.environ
+
+    @property
     def num_workers(self) -> int:
         """How many worker processes load data: six with a GPU, none (the main process) without."""
         # Workers inherit the parent's parsed questions copy-on-write, so this is
