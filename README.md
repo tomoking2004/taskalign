@@ -102,7 +102,7 @@ python scripts/check_tidy.py               # tmp/ の形と __pycache__ を確�
 
 **§8.5 の第3歩（答えを動かす方向に限った整合）と，学会で示した結果の取り直し（§5 と，それを支える §4.4・付録 A.1・A.4・A.6 を，付録 A.2・A.3 と合わせて，同じジョブで学習した3群から乱数種 42–46 の5本で出し直す）は，一つのジョブで走らせ終えた（2026-12-04〜08）．** 結果は研究文書の §8.5 第3歩と §8.7 に書き入れてある．**§8.5 の第4歩（答えを動かす方向を学習の途中で求め直しながら整合する）も走らせ終え（2026-12-14〜16），結果は研究文書の §8.5 第4歩に書き入れてある．** 下の表の `track`・`direction`・`retake` の段は，これらのジョブのものである．
 
-**次は §8.6（モデルを圧縮して冗長さを削ってから整合する）で，実装してあり，未実行である．** 研究室機の GPU での `--debug` の試走も，まだである．結果次第で研究の方向が変わるので，後に置いた §8.4 の層の項と §8.5 の第2歩の順序は，結果を見てから決め直す（2026-12-18 のゼミ．研究文書 §8 の冒頭）．§8.4 の層の項を走らせる前に，5本での読みの規則と，層の項で読む本数を決める．第2歩は比べる baseline と一緒に学習し直すので，`sweep.py position` で続きを走らせない．§8.2（稀な署名を表現の側で）にはまだスクリプトが無く，§8.3（答えの型のラベルで整合し，頑健性も測る）は新しい実装を要する．進捗報告を組む `update_progress.py` は，2026-11-27 のゼミで示した計画のままで，このジョブは組み直さない．ジョブは結果だけを記録し，次のゼミの資料は結果を見てから別に作る（本人の判断，2026-12-04）．
+**次は §8.6（モデルを圧縮して冗長さを削ってから整合する）で，実装してあり，未実行である．** 研究室機の GPU での `--debug` の試走は通してある（2026-12-22，commit d34efd4）．結果次第で研究の方向が変わるので，後に置いた §8.4 の層の項と §8.5 の第2歩の順序は，結果を見てから決め直す（2026-12-18 のゼミ．研究文書 §8 の冒頭）．§8.4 の層の項を走らせる前に，5本での読みの規則と，層の項で読む本数を決める．第2歩は比べる baseline と一緒に学習し直すので，`sweep.py position` で続きを走らせない．§8.2（稀な署名を表現の側で）にはまだスクリプトが無く，§8.3（答えの型のラベルで整合し，頑健性も測る）は新しい実装を要する．進捗報告を組む `update_progress.py` は，2026-11-27 のゼミで示した計画のままで，このジョブは組み直さない．ジョブは結果だけを記録し，次のゼミの資料は結果を見てから別に作る（本人の判断，2026-12-04）．
 
 ```bash
 bash scripts/run_plan.sh check                # 機体が整っているかだけを見る（どの作業ツリーからでも）
@@ -122,7 +122,7 @@ bash "$JOB"/scripts/run_plan.sh direction     # 名指した段だけ
 
 `run_plan.sh` は，段の名を付けなければ `check`・`limit`・`compress` を走らせる．`track`・`direction`・`retake` の段は，同じコードで結果を測り直せるように残してある．名指せば走るが，済んだ run は学習し直さないので，測定だけをやり直す．
 
-`limit` と `compress` の見込みは，学習を1回 約3時間14分（`track` の15回の実時間の平均．方向の求め直しの約4分を含む）として，18回で計約58時間と数えた．部品は 0 に固定するだけで計算は減らないので，削ったモデルでも同じと見込む．重要度の測定と `probe_pruning.py`（15 run）の時間は，まだ測っていないので含めていない．
+`limit` と `compress` の見込みは，学習を1回 約3時間14分（`track` の15回の実時間の平均．方向の求め直しの約4分を含む）として，18回で計約58時間と数えた．部品は 0 に固定するだけで計算は減らないので，削ったモデルでも同じと見込む．本走と同じバッチ 32 で 200 ステップを測ると，1ステップの平均は，削らない baseline で 0.362 秒，75% を残した proposal で 0.371 秒だった（2026-12-22，RTX 5090．群も違うので，この差は枝刈りだけによるものではない）．測定の時間は，58時間に含めていないが，どちらも短い．重要度の測定は，本走と同じ 1,024 問で 55 秒だった．`probe_pruning.py` は，本走と同じ 64 問で，5 run に 94 秒（起動を含む）だったので，本走の 15 run では約5分と見込む．GPU のメモリの頂点（割り当て）は，学習で 11.5GiB，重要度の測定で 7.7GiB，相対感度の測定で 7.4GiB だった．
 
 `limit` が限界を決められずに止まったら，`analyses/choose-pruning.json` の `reading` を見る．`try_larger_shares` なら 75% と 100% のあいだを，`try_smaller_shares` なら 12.5% より小さい割合を，`taskalign/analysis/experiment.py` の `KEPT_SHARES` に足して commit し，その commit の worktree から始め直す．済んだ run は学習し直さず，重要度も測り直さない．並べる run は二つの commit から出ることになるが，二つの違いが `KEPT_SHARES` だけなら，run の学習に使うコードは同じである．足した割合について，半分ずつの問で選んだ部品の一致率は自動では出ない．`analyses/rank-components.pt` の `halves` から，`keep_masks` で求める．
 
@@ -158,34 +158,41 @@ cat /proc/$(cat "$(ls -t logs/run-plan-*.pid | head -1)")/cgroup   # …/app.sli
 
 ログは main の `logs/<NAME>.log` に落ち，冒頭の `━━` の行が，走らせたコードの hash（先頭7桁）と worktree を名乗る．ジョブが終わったら，main の作業ツリーで `git worktree remove ../taskalign-job-<commit の hash>` を打って worktree を外す（重みは `runs/` に残る）．
 
-**試走は `--debug` で，同じ始め方で走らせる．** 始め方のブロックのうち，`COMMIT` を試す commit に，`sh -c '…'` の中の `run_plan.sh` を `run_plan.sh --debug` に，`NAME` の末尾に `-debug` を足したものに替える．乱数種の先頭2つ（`limit` は 42 だけ）で，データを切り詰めて `*_debug` の名で学習し，分析は環境変数 `TASKALIGN_DEBUG=1` のもとで，試走の run だけを読んで `analyses/debug/` に書く（git に載らない）．ただし，`track` が学習しない方向を固定する proposal だけは，第3歩の run そのものを読む——段の頭の確かめは5本とも，分析は乱数種の先頭2つを読む（理由は `probe_tracking.py` の冒頭）．commit も push もしない．まだ commit していないコードを試すなら，`git worktree add` の行までを先に打ち，worktree に差分を写してから，ブロックを初めから打ち直す．`--debug` の `limit` は，切り詰めた学習の正解率からは限界を読めないので，残す割合を最大の 75% として `compress` へ進む．終わったら，`runs/` と `snapshots/` の `*_debug` と，`analyses/debug/` をごみ箱へ送る．モデルは切り詰めないので，重みは試走でも1 run あたり約12GB と見込まれ，`limit` と `compress` の試走は13 run（約156GB）を残す．ごみ箱に在るあいだは空きが戻らないので，本走の `check` が求める 240GB に足りなければ，ごみ箱から試走の分を消す．
+**試走は `--debug` で，同じ始め方で走らせる．** 始め方のブロックのうち，`COMMIT` を試す commit に，`sh -c '…'` の中の `run_plan.sh` を `run_plan.sh --debug` に，`NAME` の末尾に `-debug` を足したものに替える．乱数種の先頭2つ（`limit` は 42 だけ）で，データを切り詰めて `*_debug` の名で学習し，分析は環境変数 `TASKALIGN_DEBUG=1` のもとで，試走の run だけを読んで `analyses/debug/` に書く（git に載らない）．ただし，`track` が学習しない方向を固定する proposal だけは，第3歩の run そのものを読む——段の頭の確かめは5本とも，分析は乱数種の先頭2つを読む（理由は `probe_tracking.py` の冒頭）．commit も push もしない．まだ commit していないコードを試すなら，`git worktree add` の行までを先に打ち，worktree に差分を写してから，ブロックを初めから打ち直す．`--debug` の `limit` は，切り詰めた学習の正解率からは限界を読めないので，残す割合を最大の 75% として `compress` へ進む．終わったら，`runs/` と `snapshots/` の `*_debug` と，`analyses/debug/` をごみ箱へ送る．モデルは切り詰めないので，重みは試走でも1 run あたり約12GB で，`limit` と `compress` の試走は13 run（約156GB）を残す．ごみ箱に在るあいだは空きが戻らないので，本走の `check` が求める 240GB に足りなければ，ごみ箱から試走の分を消す．
 
-**本走は，プロンプトを，見張り役（`claude-remote`）の Remote Control から開いたセッションに貼って始める．** 次は第4歩の本走に使ったもので，その本走は済んでいる．**§8.6 の本走には使わない**——研究室機での `--debug` の試走が通ってから，§8.6 の本走のプロンプトを別に確定させて，ここに差し替える．下の commit の hash は，第4歩の試走を通したもの（2026-12-14）である．実装と本走を二つのセッションに分けるのは，実装やプロンプトの誤りが数日の本走にそのまま入らないよう，本走の前に，本人が実装を確かめる区切りを置くためである（CLAUDE.md の提案の形 5）．
+**本走は，プロンプトを，見張り役（`claude-remote`）の Remote Control から開いたセッションに貼って始める．** 次が §8.6 の本走のプロンプトで，本走はまだ始めていない．中の commit の hash は，§8.6 の試走を通したもの（2026-12-22）である．実装と本走を別のセッションに分けるのは，実装やプロンプトの誤りが数日の本走にそのまま入らないよう，本走の前に，本人が確かめる区切りを置くためである（CLAUDE.md の提案の形 5）．
 
 ```text
-研究文書 §8 の冒頭が決めた次のジョブ——§8.5 第4歩（答えを動かす方向を，学習の途中で求め直しながら整合する）——の本走を，研究室機で始めて見張ってください．実装と GPU の試走は前のセッションで済み，commit fd1f4057c9a9c8d2a5a7cb8a15e816596116727b として push してあります．このセッションは，見張り役（`claude-remote`）が保つ Remote Control から開いたものです．
+研究文書 §8.6（モデルを圧縮して冗長さを削ってから整合する）の本走を，研究室機で始めて見張ってください．実装と GPU の試走は済み，commit d34efd4b711510a056b2ee0b7fa8ff6327eb7c02 として push してあります．このセッションは，見張り役（`claude-remote`）が保つ Remote Control から開いたものです．
 
 読むもの：
 - CLAUDE.md（とくに「記録と長い実行」）
-- README.md の「次の一手を走らせる」（段ごとの見込み，NVIDIA のライブラリとカーネルモジュールの版の食い違い，始め方，試走）
+- README.md の「次の一手を走らせる」（段ごとの見込み，NVIDIA のライブラリとカーネルモジュールの版の食い違い，始め方，limit が限界を決められずに止まったとき）
+- .claude/context.md の §8.6
 - scripts/run_plan.sh の冒頭の説明
 
 すること：
-1. main の作業ツリーで一度だけ `git pull --rebase` する．`git diff fd1f4057c9a9c8d2a5a7cb8a15e816596116727b HEAD -- taskalign scripts pyproject.toml` が空であることを確かめる．空でなければ，試走の後にコードが変わっているので，始めずに報告する．
-2. conda 環境 taskalign を有効にするのと同じ呼び出しで（`source ~/miniforge3/etc/profile.d/conda.sh && conda activate taskalign && bash scripts/run_plan.sh check`），check を走らせる．落ちたら，見つからないものと，実際に在る場所を報告して止まる．
-3. GPU が空いているかを見る．研究室機は再起動できず，`nvidia-smi` は `Driver/library version mismatch` で動かないので使わない（README の「次の一手を走らせる」）．代わりに `ps -eo user,pid,etime,args | grep -E '[p]ython.*(sweep|train|probe_|summarize_)'` と `fuser -v /dev/nvidia*` のどちらも何も出さないこと（学習や分析のプロセスが無いこと）を確かめる．ps の行は単独の呼び出しで打つ（ほかのコマンドと繋ぐと，その呼び出し自身の行に掛かることがある）．ほかのジョブが使っていたら，始めずに報告する．
-4. README の「始め方」の一つ目のブロックを，COMMIT を fd1f4057c9a9c8d2a5a7cb8a15e816596116727b にして，一度の呼び出しで上から順に打つ．ブロックの `export PYTORCH_CUDA_ALLOC_CONF=` の行は省かない——`sweep.py` が入れる GPU のメモリの割り当て方は NVML を初期化し，その NVML が版の食い違いで動かないので，外さないと最初に GPU へ置く所で落ちる．worktree が作られ，その worktree の run_plan.sh が `systemd-run --user --scope` の中で /ops:run-job の分離の形で始まる（段の名を付けないので，check と track を走らせる）．数秒おいて，別の呼び出しで二つ目のブロックを打ち，ジョブのプロセスの cgroup が見張り役（claude-remote.service）の外（…/app.slice/run-plan-<時刻>.scope）にあることを確かめる．外になければ，`systemctl --user stop run-plan-<時刻>.scope` でジョブを scope ごと止めて報告する．`/proc/<pid>` が無ければ systemd-run が始められなかったので，`systemd-run --user --scope true` を前面で打って誤りを読み，報告する．
-5. ログで三つを確かめる．冒頭の `━━` の行が fd1f4057c9a9c8d2a5a7cb8a15e816596116727b の先頭7桁と worktree を名乗ること．`track: the third step's fixed proposals` の段が，第3歩の5本の重みと部分空間を見つけたこと．最初の run（tracked baseline，乱数種 42）が学習を始め，その run の `log.txt` に `🧭 Subspace measured at step 1` の行が出たこと．確かめたら，始めた時刻，worktree とログの在処，track の段が終わる見込みを報告する．
-6. /ops:run-job の手順2の待ちで見張る．区切り（乱数種一組の完了，段の完了，記録と push の完了，異常停止）ごとにスマホへ通知する．Remote Control が繋ぎ直した後は見張りの待ちが消えているので，本人から一言届いたら，/ops:check-job でログから様子を取り戻し，待ちを起こし直す．
+1. main の作業ツリーで一度だけ `git pull --rebase` する．commit していない変更を理由に断られたら，stash も commit もせずに報告して止まる（索引に残った変更は，ジョブの記録の commit に混ざる）．通ったら，次の二つを確かめる．どちらかでも違えば，始めずに報告する．
+   - `git diff d34efd4b711510a056b2ee0b7fa8ff6327eb7c02 HEAD -- taskalign scripts pyproject.toml` が空であること．空でなければ，試走の後にコードが変わっている．
+   - `analyses/rank-components.pt` が無いこと．在ると，limit は重要度を測り直さずにそれを使う．
+2. `source ~/miniforge3/etc/profile.d/conda.sh && conda activate taskalign && bash scripts/run_plan.sh check` を一度の呼び出しで走らせる．落ちたら，足りないものを報告して止まる．ディスクが足りなくても，自分では何も消さない．
+3. GPU が空いているかを見る．`nvidia-smi` は版の食い違いで動かないので使わない．`ps -eo user,pid,etime,args | grep -E '[p]ython.*(sweep|train|probe_|summarize_|rank_)'` と `fuser -v /dev/nvidia*` に，学習や分析のプロセスが無いことを確かめる．ps の行は単独の呼び出しで打つ（ほかのコマンドと繋ぐと，その呼び出し自身の行に掛かることがある）．ほかのジョブが使っていたら，始めずに報告する．
+4. README の「始め方」の一つ目のブロックを，COMMIT を d34efd4b711510a056b2ee0b7fa8ff6327eb7c02 にして，一度の呼び出しで上から順に打つ．`export PYTORCH_CUDA_ALLOC_CONF=` の行は省かない（省くと，最初に GPU へ置く所で落ちる）．段の名は付けない（check → limit → compress が走る）．数秒おいて，別の呼び出しで二つ目のブロックを打ち，cgroup が …/app.slice/run-plan-<時刻>.scope であることを確かめる．違えば，`systemctl --user stop run-plan-<時刻>.scope` で止めて報告する．`/proc/<pid>` が無ければ，まず `logs/run-plan-<時刻>.log` の末尾を読む．ログが無ければ systemd-run が始められなかったので，`systemd-run --user --scope true` を前面で打って誤りを読む．どちらも，読んだものを報告して止まる．
+5. ログで三つを確かめる．冒頭の `━━` の行が d34efd4 と worktree を名乗ること．重要度が 1,024 questions で測られ（約1分），半分ずつの問の一致率が4つの割合で出たこと．最初の run（kept100 baseline，乱数種 42）が学習を始めたこと．確かめたら，始めた時刻，worktree とログの在処，段ごとの終わる見込み（limit 約16時間，compress 約42時間）を報告する．
+6. /ops:run-job の手順2の待ちで見張る．区切り（limit の段の完了と選ばれた割合，乱数種一組の完了，記録と push の完了，全体の完了，異常停止）ごとにスマホへ通知する．最初の削った run（kept75 baseline，乱数種 42）が終わったら，その `metrics/eval.json` の `config.pruning` が，`heads_per_block` は [11]，`neurons_per_block` は [1920] であることを確かめる．違えば，ジョブは止めずに，すぐ本人に知らせる．Remote Control が繋ぎ直した後は待ちが消えているので，本人から一言届いたら，/ops:check-job で様子を取り戻し，待ちを起こし直す．
+7. `ops-exit=` が 0 でなければ，次のどれかを見分けて報告し，本人の指示を待つ．自分で始め直さない．
+   - `ops-exit=3` で，`analyses/choose-pruning.json` の `share` が null：異常ではなく，試した割合で限界が挟めなかったということである．`reading` と，割合ごとの正解率と，README が定める次の手を報告する．自分で `KEPT_SHARES` を変えない．
+   - 記録の git（commit・pull・push）で落ちた：学習と測定の結果は，main の作業ツリーに残っている．誤りの文と，`git status -sb` と `git log --oneline origin/main..HEAD` の出力を報告する．limit の記録で落ちたなら，`share` も報告する（null でも，終了コードは 3 にならない）．push だけが失敗した commit は，始め直しても，次に新しい結果が記録されるまで push されない．
+   - それ以外：ログの該当箇所と原因の見立てを報告する．
 
 守ること：
-- コードと設定を変えない．落ちたら，ログの該当箇所と原因の見立てを報告し，直さずに本人に確かめる．
-- 手順1の pull と，ジョブが自分で行う記録（commit・push）のほかに，commit・push・pull をしない．
-- ジョブが終わるまで，worktree を消さない．
-- 見張り役（`claude-remote`）を止めたり起こし直したりしない（このセッションが止まる）．
-- 研究文書の数値と主張の強さを変えない．アブストラクトと予稿（papers/pcsj-imps-2026/）に触れない．外部に送らない．
+- コードと設定を変えない．落ちても，直さずに本人に確かめる．
+- 手順1の pull と，ジョブが自分で行う記録のほかに，commit・push・pull をしない．
+- ジョブが終わるまで，worktree を消さない．見張り役（`claude-remote`）を止めたり起こし直したりしない．
+- `runs/` と `snapshots/` にある済んだ run を消さない．とくに，§8.4 の強さ，§8.5 の第1歩のマップ，§A.5 の層の試走に使った run の重みと記録は，§8.4 の層の項と §8.5 の第2歩を学習し直すまで残すと決めてある（研究文書 §8 の冒頭）．
+- §8.6 の限界の決め方と読みの表を，結果を見てから変えない．研究文書の数値と主張の強さを変えない．アブストラクトと予稿（papers/pcsj-imps-2026/）に触れない．外部に送らない．
 
-確かめること：`echo '{}' | python papers/pcsj-imps-2026/check.py --hook` が何も言わないこと（フックの入力を標準入力から読むので，何も渡さないと待ち続ける）．
+確かめること：`echo '{}' | python papers/pcsj-imps-2026/check.py --hook` が何も言わないこと．
 
 報告の形：始めた commit と worktree の在処，始めた時刻，ログの在処，段ごとの終わる見込み，見送った点と理由．
 ```
