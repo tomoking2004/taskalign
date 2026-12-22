@@ -5,8 +5,8 @@ context.md §8.6 trains the baseline at seed 42 with the whole model and with 75
 smallest share whose accuracy stays within the baseline's own movement between seeds
 (`choose_share`). `sweep.py compress` then trains the arms at the share this writes.
 
-Where the shares tried do not bracket the limit — the largest already loses too much, or
-the smallest still does not — no share is chosen, and the script exits with status 3 after
+Where the shares tried do not bracket the limit — every one loses too much, or the
+smallest still does not — no share is chosen, and the script exits with status 3 after
 filing what it read. §8.6 then asks for shares between the largest and the whole model, or
 for ones below the smallest, to be added to `KEPT_SHARES`; the finished runs are not
 trained again. A trial goes on regardless, with the largest share: its accuracies are of

@@ -30,8 +30,8 @@ which rescales a layer as a whole, has nothing to do here.
 
 **How far to prune** is read from one baseline at each share (`choose_share`): the smallest
 share whose accuracy is not below the whole model's by more than the baseline moves when
-only its seed changes. The rule was fixed before any of the runs, but for one case §8.6 has
-yet to settle: accuracy that does not fall in the order of the shares.
+only its seed changes, whether or not a larger share loses more. The rule was fixed before
+any of the runs.
 """
 
 from __future__ import annotations
@@ -158,8 +158,8 @@ def choose_share(accuracy: dict[str, float]) -> dict[str, Any]:
     `accuracy` is each variant's baseline at the sweep's seed, the whole model's under
     `UNPRUNED`. The choice is left open — `share` is `None` — where the shares tried do not
     bracket the limit, and `reading` says which way to try next: above the largest share, or
-    below the smallest. Where a larger share loses too much and a smaller one does not, the
-    larger is passed over: §8.6 has yet to settle that case.
+    below the smallest. A larger share that loses too much does not rule out a smaller one
+    that does not.
     """
     # To the evaluator's two decimals, or a drop of exactly the margin lands beyond it.
     drops = {
@@ -206,6 +206,7 @@ PRUNED_OUTCOMES = (
     "kept_accuracy_up",
     "kept_accuracy_down",
     "kept_accuracy_undecided",
+    "falls_more",
     "undecided",
 )
 
@@ -216,13 +217,12 @@ def pruned_outcome(change: str, interaction: str, accuracy: dict[str, str]) -> s
     `change` is the pruned proposal's relative sensitivity as a change from its baseline's,
     `interaction` that change less the whole model's, and `accuracy` holds the pruned
     model's `proposal_minus_baseline` and `proposal_minus_ablation`. A side is `above`,
-    `below` or `across` (`statistics.side`). An `interaction` of `below` beside a `change` that
-    is not goes to the last row with the undecided: §8.6 has yet to settle how to read it.
+    `below` or `across` (`statistics.side`).
     """
     if change == "below":
         return "falls"
     if interaction != "above":
-        return "undecided"
+        return "falls_more" if interaction == "below" else "undecided"
     if accuracy["proposal_minus_baseline"] == accuracy["proposal_minus_ablation"] == "above":
         return "kept_accuracy_up"
     if accuracy["proposal_minus_baseline"] == "below":
