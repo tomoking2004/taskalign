@@ -163,7 +163,7 @@ cat /proc/$(cat "$(ls -t logs/run-plan-*.pid | head -1)")/cgroup   # …/app.sli
 **本走は，プロンプトを，見張り役（`claude-remote`）の Remote Control から開いたセッションに貼って始める．** 次が §8.6 の後半（`compress`）の本走のプロンプトで，本走はまだ始めていない．中の commit の hash は，後半の試走を通したもの（2026-12-23）である．実装と本走を別のセッションに分けるのは，実装やプロンプトの誤りが数日の本走にそのまま入らないよう，本走の前に，本人が確かめる区切りを置くためである（CLAUDE.md の提案の形 5）．
 
 ```text
-研究文書 §8.6（モデルを圧縮して冗長さを削ってから整合する）の後半——50% を残したモデルに整合を掛ける `compress` の段——の本走を，研究室機で始めて見張ってください．前半（どこまで削るかを決める段）は走らせ終えています．後半の実装と GPU の試走は済み，commit @@COMMIT@@ として push してあります．このセッションは，見張り役（`claude-remote`）が保つ Remote Control から開いたものです．
+研究文書 §8.6（モデルを圧縮して冗長さを削ってから整合する）の後半——50% を残したモデルに整合を掛ける `compress` の段——の本走を，研究室機で始めて見張ってください．前半（どこまで削るかを決める段）は走らせ終えています．後半の実装と GPU の試走は済み，commit 55b908a270ce3c3de1564afeaf5387c498beee15 として push してあります．このセッションは，見張り役（`claude-remote`）が保つ Remote Control から開いたものです．
 
 読むもの：
 - CLAUDE.md（とくに「記録と長い実行」）
@@ -173,13 +173,13 @@ cat /proc/$(cat "$(ls -t logs/run-plan-*.pid | head -1)")/cgroup   # …/app.sli
 
 すること：
 1. main の作業ツリーで一度だけ `git pull --rebase` する．commit していない変更を理由に断られたら，stash も commit もせずに報告して止まる（索引に残った変更は，ジョブの記録の commit に混ざる）．通ったら，次の三つを確かめる．どれかでも違えば，始めずに報告する．
-   - `git diff @@COMMIT@@ HEAD -- taskalign scripts pyproject.toml` が空であること．空でなければ，試走の後にコードが変わっている．
+   - `git diff 55b908a270ce3c3de1564afeaf5387c498beee15 HEAD -- taskalign scripts pyproject.toml` が空であること．空でなければ，試走の後にコードが変わっている．
    - `git ls-files analyses/rank-components.pt` がその名を返し，`git status --short analyses` が空であること．削る部品はこのファイルの重要度から決まる．
    - `runs/20261222-151737_kept100_baseline_seed42/checkpoints/best.pth` と `runs/20261222-151737_kept50_baseline_seed42/checkpoints/best.pth` が在ること．前半で学習した乱数種 42 の baseline で，学習し直さずに使う．
 2. `source ~/miniforge3/etc/profile.d/conda.sh && conda activate taskalign && bash scripts/run_plan.sh check` を一度の呼び出しで走らせる．落ちたら，足りないものを報告して止まる．ディスクが足りなくても，自分では何も消さない．
 3. GPU が空いているかを見る．`nvidia-smi` は版の食い違いで動かないので使わない．`ps -eo user,pid,etime,args | grep -E '[p]ython.*(sweep|train|probe_|summarize_|rank_)'` と `fuser -v /dev/nvidia*` に，学習や分析のプロセスが無いことを確かめる．ps の行は単独の呼び出しで打つ（ほかのコマンドと繋ぐと，その呼び出し自身の行に掛かることがある）．ほかのジョブが使っていたら，始めずに報告する．
-4. README の「始め方」の一つ目のブロックを，COMMIT を @@COMMIT@@ にして，一度の呼び出しで上から順に打つ．`export PYTORCH_CUDA_ALLOC_CONF=` の行は省かない（省くと，最初に GPU へ置く所で落ちる）．段の名は付けない（check → compress が走る）．数秒おいて，別の呼び出しで二つ目のブロックを打ち，cgroup が …/app.slice/run-plan-<時刻>.scope であることを確かめる．違えば，`systemctl --user stop run-plan-<時刻>.scope` で止めて報告する．`/proc/<pid>` が無ければ，まず `logs/run-plan-<時刻>.log` の末尾を読む．ログが無ければ systemd-run が始められなかったので，`systemd-run --user --scope true` を前面で打って誤りを読む．どちらも，読んだものを報告して止まる．
-5. ログで三つを確かめる．冒頭の `━━` の行が @@SHORT@@ と worktree を名乗ること．Run 1/15（kept100 baseline，乱数種 42）が `already finished under 20261222-151737` として飛ばされたこと．Run 2/15（kept100 proposal，乱数種 42）が学習を始め，ステップが進んでいること．確かめたら，始めた時刻，worktree とログの在処，終わる見込み（13回で約41時間）を報告する．
+4. README の「始め方」の一つ目のブロックを，COMMIT を 55b908a270ce3c3de1564afeaf5387c498beee15 にして，一度の呼び出しで上から順に打つ．`export PYTORCH_CUDA_ALLOC_CONF=` の行は省かない（省くと，最初に GPU へ置く所で落ちる）．段の名は付けない（check → compress が走る）．数秒おいて，別の呼び出しで二つ目のブロックを打ち，cgroup が …/app.slice/run-plan-<時刻>.scope であることを確かめる．違えば，`systemctl --user stop run-plan-<時刻>.scope` で止めて報告する．`/proc/<pid>` が無ければ，まず `logs/run-plan-<時刻>.log` の末尾を読む．ログが無ければ systemd-run が始められなかったので，`systemd-run --user --scope true` を前面で打って誤りを読む．どちらも，読んだものを報告して止まる．
+5. ログで三つを確かめる．冒頭の `━━` の行が 55b908a と worktree を名乗ること．Run 1/15（kept100 baseline，乱数種 42）が `already finished under 20261222-151737` として飛ばされたこと．Run 2/15（kept100 proposal，乱数種 42）が学習を始め，ステップが進んでいること．確かめたら，始めた時刻，worktree とログの在処，終わる見込み（13回で約41時間）を報告する．
 6. /ops:run-job の手順2の待ちで見張る．区切り（乱数種一組の完了，表の行の決定，記録と push の完了，全体の完了，異常停止）ごとにスマホへ通知する．run が一つ終わるたびには通知しない．
    - 待ちのループでは，`grep` の結果を変数に受けてから判定する．`grep … | cut …` のように後ろへ繋ぐと，一致が無くても成功になり，待ちがすぐに返る．背景の呼び出しは，`timeout` を付けなければ30分で，最大の 7,200,000 を付けても2時間で切られるので，その前に自分で返して起こし直す．
    - Run 3/15（kept50 baseline，乱数種 42）も飛ばされたことを確かめる．このジョブで学習する最初の削った run（Run 4/15，kept50 proposal，乱数種 42）が終わったら，その `metrics/eval.json` の `config.pruning` が，`heads_per_block` は [8]，`neurons_per_block` は [1280] であることを確かめる．違えば，ジョブは止めずに，すぐ本人に知らせる．
