@@ -1,0 +1,69 @@
+{
+    "seed": 42,
+    "site_layer": 16,
+    "dims": [
+        8,
+        32,
+        128
+    ],
+    "primary_dim": 32,
+    "answer_rows": 1085,
+    "jacobian_prompts": 64,
+    "shares": {
+        "kept100": {
+            "run_id": "20261222-151737_kept100_baseline_seed42",
+            "output_layer": "lm_head (vlm._model.lm_head.weight)",
+            "accuracy": 53.2,
+            "accuracy_change": 0.0,
+            "sensitivity": {
+                "8": 0.41850847005844116,
+                "32": 0.30631542205810547,
+                "128": 0.24427121877670288
+            }
+        },
+        "kept75": {
+            "run_id": "20261222-151737_kept75_baseline_seed42",
+            "output_layer": "lm_head (vlm._model.lm_head.weight)",
+            "accuracy": 50.98,
+            "accuracy_change": -2.22,
+            "sensitivity": {
+                "8": 0.4168037474155426,
+                "32": 0.3283546566963196,
+                "128": 0.26787078380584717
+            }
+        },
+        "kept50": {
+            "run_id": "20261222-151737_kept50_baseline_seed42",
+            "output_layer": "lm_head (vlm._model.lm_head.weight)",
+            "accuracy": 45.34,
+            "accuracy_change": -7.86,
+            "sensitivity": {
+                "8": 0.613070011138916,
+                "32": 0.5046528577804565,
+                "128": 0.42332667112350464
+            }
+        },
+        "kept25": {
+            "run_id": "20261222-151737_kept25_baseline_seed42",
+            "output_layer": "lm_head (vlm._model.lm_head.weight)",
+            "accuracy": 38.01,
+            "accuracy_change": -15.19,
+            "sensitivity": {
+                "8": 1.1616933345794678,
+                "32": 0.9250640273094177,
+                "128": 0.7626615166664124
+            }
+        },
+        "kept12.5": {
+            "run_id": "20261222-151737_kept12.5_baseline_seed42",
+            "output_layer": "lm_head (vlm._model.lm_head.weight)",
+            "accuracy": 31.68,
+            "accuracy_change": -21.52,
+            "sensitivity": {
+                "8": 1.353158712387085,
+                "32": 1.1397160291671753,
+                "128": 1.014238715171814
+            }
+        }
+    }
+}

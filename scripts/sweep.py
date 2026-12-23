@@ -11,7 +11,7 @@ neighbouring ones, one setting at a time:
     python scripts/sweep.py retake      the rest of the reported arms again, at five seeds (§8)
     python scripts/sweep.py track       the answer directions, tracked (§8.5, fourth step)
     python scripts/sweep.py limit       the baseline, pruned further and further (§8.6)
-    python scripts/sweep.py compress    the arms on the model pruned to its limit (§8.6)
+    python scripts/sweep.py compress    the arms on the model pruned to half (§8.6)
 
 Never two at once — a curve mixing two changed settings has two explanations and settles
 neither.
@@ -48,11 +48,12 @@ is the third step's and is not trained here (§8.5, 2026-12-14).
 
 `limit` and `compress` are the job of §8.6, in two stages. `limit` trains the baseline at
 one seed with the whole model and with each share of its attention heads and MLP neurons,
-and `choose_pruning.py` reads from those how far the model can be pruned. `compress` then
-trains the arms on the model pruned that far, beside the whole model's baseline and
-proposal, at three seeds. The two baselines `limit` already trained are the ones `compress`
-compares with at that seed, in a trial as in the job, so it never trains them again
-(`Sweep.extends`). Every pruned run takes its masks from what `rank_components.py` filed.
+and `probe_shares.py` files what each share does to it. `compress` trains the arms on the
+model pruned to `PRUNED_SHARE`, which was fixed from what that filed, beside the whole
+model's baseline and proposal, at three seeds. The two baselines `limit` already trained
+are the ones `compress` compares with at that seed, in a trial as in the job, so it never
+trains them again (`Sweep.extends`). Every pruned run takes its masks from what
+`rank_components.py` filed.
 
 The runs land under their own timestamp, and are still comparable to the reported nine:
 a seed fixes the initialisation and the batch order, so a run here at seed 42 sees
@@ -99,6 +100,7 @@ from taskalign.analysis import (
     LAYER_VARIANTS,
     PRIMARY_DIM,
     PROMPTS,
+    PRUNED_SHARE,
     RELOCATED,
     RELOCATED_ARMS,
     RETAKE,
@@ -115,7 +117,6 @@ from taskalign.analysis import (
     analysis_path,
     answer_subspace,
     answer_tracker,
-    chosen_share,
     finished_timestamp,
     kept_variant,
     pruning_at,
@@ -194,11 +195,10 @@ def limit() -> Variants:
 
 
 def compress() -> Variants:
-    """The whole model's baseline and proposal, and the arms at the share `limit` settled."""
-    share = chosen_share()
+    """The whole model's baseline and proposal, and the three arms at `PRUNED_SHARE`."""
     return tuple(
-        (variant, Settings(keep=None if variant == UNPRUNED else share), arms)
-        for variant, arms in pruning_groups(share)
+        (variant, Settings(keep=None if variant == UNPRUNED else PRUNED_SHARE), arms)
+        for variant, arms in pruning_groups()
     )
 
 

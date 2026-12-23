@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
-# The jobs context.md §8 opens with, as stages that record themselves: §8.6, which is the
-# job to run next, and before it §8.5's fourth step (2026-12-14 to 16), and §8.5's third
-# step with the reported results trained and measured again at seeds 42–46 (2026-12-04 to
-# 08).
+# The jobs context.md §8 opens with, as stages that record themselves: §8.6, whose second
+# stage is the job to run next (its first ran on 2026-12-22 and 23), and before it §8.5's
+# fourth step (2026-12-14 to 16), and §8.5's third step with the reported results trained and
+# measured again at seeds 42–46 (2026-12-04 to 08).
 #
-#   bash scripts/run_plan.sh                    the next job: check, limit, then compress
-#   bash scripts/run_plan.sh check              only make sure the machine is ready
-#   bash scripts/run_plan.sh --debug            a trial of the next job, in minutes
-#   bash scripts/run_plan.sh --debug direction  a trial of the stages named
+#   bash scripts/run_plan.sh                         the next job: check, then compress
+#   bash scripts/run_plan.sh check                   only make sure the machine is ready
+#   bash scripts/run_plan.sh --debug limit compress  a trial of the next job, in minutes
+#   bash scripts/run_plan.sh --debug direction       a trial of the stages named
 #
 #   check      the package, the dataset, the disk and the remote are where the job needs them
 #   limit      the importance of every attention head and MLP neuron; the baseline at seed 42
-#              on the whole model and on 75, 50, 25 and 12.5% of them (5 runs); how far the
-#              model can be pruned
-#   compress   at that share, the three arms, beside the whole model's baseline and
-#              proposal, at seeds 42–44 (13 runs: two of the fifteen are `limit`'s); the row
-#              of §8.6's table
+#              on the whole model and on 75, 50, 25 and 12.5% of them (5 runs); the accuracy
+#              at each share, and how hard the answer leans on layer 16
+#   compress   at 50% kept (`PRUNED_SHARE`), the three arms, beside the whole model's baseline
+#              and proposal, at seeds 42–44 (13 runs: two of the fifteen are `limit`'s); the
+#              row of §8.6's table
 #   track      the baseline measuring J(U_32) every 500 steps, and the proposal and the
 #              ablation aligned inside the J(U_32) they measure every 500 steps, at seeds
 #              42–46 (15 runs); the rows of §8.5's fourth step, read beside the third step's
@@ -25,15 +25,13 @@
 #   retake     the ablation at the same seeds (5 runs); §4.4, §5, §A.1–§A.4 and §A.6 measured
 #              again from the three arms' fifteen runs, into analyses/retake/
 #
-# `track`, `direction` and `retake` stay so that their results can be measured again from the
-# same code; run bare, the script starts none of them. The stages of the job before them —
-# the map, the strengths, and the second step's positions — are gone from here. The first two
-# finished (2026-11-25 and 26), and the third is to be trained again after §8.6, with a
-# baseline of its own (context.md §8), so starting it here would compare it with the old one.
-#
-# `limit` stops the job where the shares tried do not bracket the limit (choose_pruning.py
-# says which way to look), after recording what it trained. Add shares to `KEPT_SHARES`,
-# and start again from the new commit's worktree: the finished runs are not trained again.
+# `limit`, `track`, `direction` and `retake` stay so that their results can be measured again
+# from the same code; run bare, the script starts none of them. A trial of `compress` names
+# `limit` before it: the trial's runs are pruned by the importance that `limit`'s trial
+# measures. The stages of the job before them — the map, the strengths, and the second step's
+# positions — are gone from here. The first two finished (2026-11-25 and 26), and the third is
+# to be trained again after §8.6, with a baseline of its own (context.md §8), so starting it
+# here would compare it with the old one.
 #
 # It runs from a git worktree checked out at the commit it starts from, and records into
 # the main working tree: a job of days must not take up code pushed while it runs, and
@@ -49,8 +47,8 @@
 # pulling the other machine's commits under them and pushing — so a stage that finished
 # stays finished whatever happens to the next, and pulling on the other machine brings
 # the results. Nothing rebuilds a deck: the slides are made after the results are read
-# (2026-12-04). On an RTX 5090 `track`'s runs took about 3 hours and 14 minutes each, and at
-# that `limit` and `compress` take about 16 and 42 hours of training.
+# (2026-12-04). On an RTX 5090 `limit`'s five runs took 15 hours and 50 minutes, evaluation
+# included, and at that `compress` takes about 41 hours.
 #
 # It is safe to start again from the same worktree. A run that finished is not trained
 # again; the measurements run again from the weights and write what they wrote before, but
@@ -77,7 +75,7 @@ if [[ ${1:-} == --debug ]]; then
     DEBUG=1
     shift
 fi
-STAGES=(${@:-check limit compress})
+STAGES=(${@:-check compress})
 for name in "${STAGES[@]}"; do
     case $name in
         check|limit|compress|track|direction|retake) ;;
@@ -148,10 +146,10 @@ for path in (cfg.gqa.train_questions, cfg.gqa.val_questions, cfg.gqa.testdev_que
         raise SystemExit(f"not found: {path}")
 cfg.runs_root.mkdir(parents=True, exist_ok=True)
 free = shutil.disk_usage(cfg.runs_root).free / 2**30
-# 18 runs, each keeping two checkpoints (the best and the latest) of about 6GB apiece. This
-# asks for all of them, so a job started again names its stages (`limit compress`) to skip it.
-if free < 240:
-    raise SystemExit(f"{free:.0f}GB free under {cfg.runs_root}; the job keeps about 216GB")
+# 13 runs, each keeping two checkpoints (the best and the latest) of about 6GB apiece. This
+# asks for all of them, so a job started again names its stage (`compress`) to skip it.
+if free < 180:
+    raise SystemExit(f"{free:.0f}GB free under {cfg.runs_root}; the job keeps about 156GB")
 print(f"code {code} · checkout {cfg.snapshots_root.parent}")
 print(f"device {cfg.device} · dataset {cfg.gqa.root} · runs {cfg.runs_root} ({free:.0f}GB free)")
 EOF
@@ -169,24 +167,17 @@ stage_limit() {
     fi
     say "limit: training"
     run sweep.py limit
-    say "limit: how far the model can be pruned"
-    # Status 3 says that no share was chosen: record the runs all the same, then stop.
-    local status=0
-    run choose_pruning.py || status=$?
-    (( status == 0 || status == 3 )) || exit "$status"
+    say "limit: what pruning does to the baseline"
+    run probe_shares.py
     # shellcheck disable=SC2046
-    record "chore: add the runs that find how far to prune
+    record "chore: add the baseline at each share kept
 
 context.md §8.6: the importance of every attention head and MLP neuron
 of the language model, over 1,024 training questions; the baseline at
-seed 42 on the whole model and at each share kept; and the share the
-rule chose." \
+seed 42 on the whole model and at each share kept; and each one's
+accuracy, and how hard its answer leans on layer 16." \
         analyses/rank-components.pt analyses/rank-components.json \
-        analyses/choose-pruning.json $(snapshots 'kept[0-9.]*')
-    if (( status == 3 )); then
-        say "no share was chosen; see analyses/choose-pruning.json"
-        exit 3
-    fi
+        analyses/probe-shares.json $(snapshots 'kept[0-9.]*')
 }
 
 stage_compress() {
@@ -198,8 +189,8 @@ stage_compress() {
     # shellcheck disable=SC2046
     record "chore: add the runs aligned on the pruned model
 
-context.md §8.6: the three arms on the model pruned to its limit, and
-the whole model's baseline and proposal, at seeds 42-44; how hard each
+context.md §8.6: the three arms on the model pruned to half, and the
+whole model's baseline and proposal, at seeds 42-44; how hard each
 run's answer leans on layer 16; and the row of the section's table." \
         analyses/probe-pruning.json analyses/summarize-pruning.json \
         $(snapshots 'kept[0-9.]*')

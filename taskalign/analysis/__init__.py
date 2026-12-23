@@ -11,18 +11,16 @@ pretrained model to say what the pruned runs keep, and needs a GPU but no run.
 """
 
 from .components import (
-    ACCURACY_MARGIN,
     IMPORTANCE_QUESTIONS,
     IMPORTANCE_SEED,
     PRUNED_OUTCOMES,
     Importance,
-    choose_share,
-    chosen_share,
     component_importance,
     keep_masks,
     pruned_outcome,
     pruning_at,
     pruning_groups,
+    require_pruned_to,
 )
 from .dependence import (
     BATCH,
@@ -59,6 +57,7 @@ from .experiment import (
     KEPT_SHARES,
     LAYER_VARIANTS,
     MODEL,
+    PRUNED_SHARE,
     RELOCATED,
     RELOCATED_ARMS,
     REPORTED_RUNS,
@@ -176,7 +175,6 @@ from .subspaces import (
 )
 
 __all__ = [
-    "ACCURACY_MARGIN",
     "ADDED_SEEDS",
     "ADDED_TIMESTAMP",
     "ANY",
@@ -205,6 +203,7 @@ __all__ = [
     "PRIMARY_DIM",
     "PROMPTS",
     "PRUNED_OUTCOMES",
+    "PRUNED_SHARE",
     "RELOCATED",
     "RELOCATED_ARMS",
     "REPORTED_RUNS",
@@ -247,9 +246,7 @@ __all__ = [
     "batch_of",
     "checkpoint_path",
     "choose_positions",
-    "choose_share",
     "chosen_runs",
-    "chosen_share",
     "classify",
     "component_importance",
     "constrained_layer",
@@ -292,6 +289,7 @@ __all__ = [
     "reported_gain",
     "representations",
     "require_checkpoints",
+    "require_pruned_to",
     "residualize",
     "run_config",
     "run_id",

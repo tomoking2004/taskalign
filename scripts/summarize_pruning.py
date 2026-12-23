@@ -1,8 +1,8 @@
 """Read the runs of §8.6, and name the row of its table. No GPU.
 
-context.md §8.6 prunes the model as far as its accuracy holds, aligns it as §5 aligned the
-whole one, and wrote down beforehand what each outcome would mean. The readings are taken
-at the width fixed beforehand, pairing runs by seed:
+context.md §8.6 aligns a model with half its parts pruned as §5 aligned the whole one, and
+wrote down beforehand what each outcome would mean. The readings are taken at the width
+fixed beforehand, pairing runs by seed:
 
 - **The change** is the proposal's relative sensitivity less its baseline's, as a share of
   the baseline's (§A.4's quantity). Pruned and whole models may lean on the site to
@@ -28,10 +28,10 @@ from taskalign.analysis import (
     DIMS,
     PRIMARY_DIM,
     PRUNED_OUTCOMES,
+    PRUNED_SHARE,
     UNPRUNED,
     PairedDifference,
     analysis_path,
-    chosen_share,
     interval,
     kept_variant,
     paired_difference,
@@ -48,8 +48,7 @@ from taskalign.utils import load_json, save_json
 MEASURED = analysis_path("probe_pruning.py")
 OUT_PATH = analysis_path(__file__)
 
-SHARE  = chosen_share()
-PRUNED = kept_variant(SHARE)
+PRUNED = kept_variant(PRUNED_SHARE)
 # The differences filed for every quantity, `<left>_minus_<right>` by run name: the pruned
 # model's two, the whole model's one, and what pruning alone did to the baseline.
 DIFFERENCES = {
@@ -143,7 +142,7 @@ if __name__ == "__main__":
             side(at_primary["pruned_minus_whole_baseline"]) == "above",
     }
 
-    print(f"seeds {seeds} · whole model ({UNPRUNED}) and pruned to {SHARE:.1%} ({PRUNED})\n")
+    print(f"seeds {seeds} · whole model ({UNPRUNED}) and pruned to {PRUNED_SHARE:.1%} ({PRUNED})\n")
     for m in DIMS:
         read = sensitivity[str(m)]
         mark = "  ← the width the row is read at" if m == PRIMARY_DIM else ""
@@ -165,7 +164,7 @@ if __name__ == "__main__":
 
     save_json({
         "run_ids": measured["run_ids"],
-        "share": SHARE,
+        "share": PRUNED_SHARE,
         "primary_dim": PRIMARY_DIM,
         "sensitivity": sensitivity,
         "accuracy": accuracy,

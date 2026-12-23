@@ -57,6 +57,7 @@ __all__ = [
     "KEPT_SHARES",
     "LAYER_VARIANTS",
     "MODEL",
+    "PRUNED_SHARE",
     "RELOCATED",
     "RELOCATED_ARMS",
     "REPORTED_RUNS",
@@ -146,11 +147,15 @@ DIRECTION_ARMS: tuple[Arm, ...] = ("proposal", "ablation")
 # again (2026-12-14): the step's values are not for the paper.
 TRACKED           = "tracked"
 TRACKED_ARMS: tuple[Arm, ...] = ARMS
-# §8.6: the shares of the language model's components kept, tried largest first at the
-# sweeps' seed to find how far the model can be pruned (`limit`), and the variant each
-# share's runs carry. The whole model is trained under a variant of its own rather than
-# read from the retake, because a report's numbers come from one job.
+# §8.6: the shares of the language model's components kept, each tried with one baseline at
+# the sweeps' seed (`limit`), and the one the arms are trained at (`compress`). The share was
+# fixed after those baselines were read and before the pruned model was aligned (2026-12-23):
+# of the shares tried, the largest at which the answer leans on the site clearly harder than
+# the whole model's does at any seed. The whole model is trained under a variant of its own
+# rather than read from the retake, because a report's numbers come from one version of the
+# training code.
 KEPT_SHARES       = (0.75, 0.5, 0.25, 0.125)
+PRUNED_SHARE      = 0.5
 UNPRUNED          = "kept100"
 # A trial of a job (`cfg.debug`) trains, and reads, this many of its seeds: the fewest a
 # paired difference can be taken over (`active_seeds`).

@@ -16,7 +16,6 @@ from __future__ import annotations
 
 from typing import Any
 
-import torch
 from train4all.utils import empty_cuda_cache
 
 from taskalign.analysis import (
@@ -25,13 +24,13 @@ from taskalign.analysis import (
     MODEL,
     PRIMARY_DIM,
     PROMPTS,
+    PRUNED_SHARE,
     SEEDS,
     TRIAL_PROMPTS,
     UNPRUNED,
     active_seeds,
     analysis_path,
     answer_token_rows,
-    chosen_share,
     constrained_layer,
     jacobian_batches,
     load_for_jacobian,
@@ -39,6 +38,7 @@ from taskalign.analysis import (
     pruning_at,
     pruning_groups,
     require_checkpoints,
+    require_pruned_to,
     run_id,
     sensitivities,
 )
@@ -46,8 +46,7 @@ from taskalign.config import cfg
 from taskalign.models import SmolVLMProcessor
 from taskalign.utils import load_json, save_json
 
-SHARE    = chosen_share()
-GROUPS   = pruning_groups(SHARE)
+GROUPS   = pruning_groups()
 MEASURED = active_seeds(SEEDS)
 PROMPTED = TRIAL_PROMPTS if cfg.debug else PROMPTS
 OUT_PATH = analysis_path(__file__)
@@ -70,17 +69,13 @@ if __name__ == "__main__":
     print(f"site: layer {layer} · {len(answer_rows):,} output-layer rows from the answer "
           f"vocabulary · {counted} prompts · seeds {list(MEASURED)}\n")
 
-    masks = pruning_at(SHARE)
+    pruning = pruning_at(PRUNED_SHARE)
     results: dict[str, dict[str, Any]] = {f"{variant}_{arm}": {} for variant, arm in runs}
     for seed in MEASURED:
         for variant, arm in runs:
             vlm, weight, source = load_for_jacobian(arm, seed, layer, cfg.device, variant)
-            if variant != UNPRUNED and not (
-                torch.equal(vlm.head_mask.cpu().bool(), masks.heads)
-                and torch.equal(vlm.neuron_mask.cpu().bool(), masks.neurons)
-            ):
-                raise SystemExit(f"{run_id(arm, seed, variant)} is missing other components "
-                                 f"than the filed importance drops.")
+            if variant != UNPRUNED:
+                require_pruned_to(vlm, pruning, run_id(arm, seed, variant))
             span = output_basis(weight, answer_rows, max(DIMS))
             per_prompt, _ = sensitivities(vlm, batches, span, ())
             del vlm, weight
