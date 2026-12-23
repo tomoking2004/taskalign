@@ -12,6 +12,7 @@ the rest is visibly the same as what it is being compared against.
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -136,6 +137,7 @@ def run_training(
     )
     if pruning is not None:
         vlm.prune(pruning.heads, pruning.neurons)
+    dashboard = DashboardConfig(open_on_start=cfg.opens_dashboard)
     trainer = Trainer(
         vlm, processor,
         arm=arm,
@@ -161,12 +163,15 @@ def run_training(
         # the predictions, the representations, the log — is a rounding error beside them.
         # Dropping them is what leaves a copy small enough to keep for every run at once.
         run_snapshot_dir=cfg.snapshots_root / run_id,
-        run_snapshot_exclude=["checkpoints"],
+        # The dashboard's keepalive thread writes its data through a temporary that is gone
+        # a moment later (train4all's `Dashboard._atomic_write`). A mirror that listed it and
+        # then went to copy it stopped the run on 2026-12-23.
+        run_snapshot_exclude=["checkpoints", f"{dashboard.data_filename}.{os.getpid()}.tmp"],
         record_step_metrics=True,
         pbar_metric_names=["accuracy", "loss"],
         debug_mode=settings.debug,
         use_dashboard=True,
-        dashboard_config=DashboardConfig(open_on_start=cfg.opens_dashboard),
+        dashboard_config=dashboard,
         gqa_questions_path=cfg.gqa.testdev_questions,
     )
 

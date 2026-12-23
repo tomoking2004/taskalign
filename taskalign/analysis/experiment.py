@@ -152,8 +152,7 @@ TRACKED_ARMS: tuple[Arm, ...] = ARMS
 # fixed after those baselines were read and before the pruned model was aligned (2026-12-23):
 # of the shares tried, the largest at which the answer leans on the site clearly harder than
 # the whole model's does at any seed. The whole model is trained under a variant of its own
-# rather than read from the retake, because a report's numbers come from one version of the
-# training code.
+# rather than read from the retake, which an earlier version of the code trained.
 KEPT_SHARES       = (0.75, 0.5, 0.25, 0.125)
 PRUNED_SHARE      = 0.5
 UNPRUNED          = "kept100"
