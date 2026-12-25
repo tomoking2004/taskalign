@@ -1,6 +1,6 @@
 """Read the runs of §8.5's fourth step, and name the outcomes. No GPU.
 
-context.md §8.5's fourth step measures the answer subspace again every 500 steps while a
+docs §8.5's fourth step measures the answer subspace again every 500 steps while a
 run trains, and aligns inside the latest. What each outcome means was written down before
 the runs existed, in three readings:
 

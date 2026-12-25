@@ -437,7 +437,7 @@ class Evaluator:
 
         They are float32 on purpose: the raw separation between same- and
         different-signature cosines is 0.026 in the baseline and 0.0008 in the ablation
-        (context.md §4.4), and float16's unit roundoff is 2^-11, about 0.0005 — half
+        (docs §4.4), and float16's unit roundoff is 2^-11, about 0.0005 — half
         precision would round the vectors at the scale of the smallest effect.
         """
         path = Path(path)

@@ -1,6 +1,6 @@
 """Write the robustness measurement into the poster. No GPU, no torch.
 
-Section 3.3 of the poster reports `probe_drift.py`, and context.md §8.1 reads that result only
+Section 3.3 of the poster reports `probe_drift.py`, and docs §8.1 reads that result only
 once seeds 45 and 46 are in. Which sentence the poster may say was fixed before those seeds
 ran, as a table of what each outcome means, so choosing it is not a judgement left for the
 day: this reads `analyses/probe-drift.json`, finds the row of §8.1 the numbers fall in, and

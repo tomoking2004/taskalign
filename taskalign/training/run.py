@@ -46,7 +46,7 @@ class Settings:
     # prompt token, where the reported experiment aligns.
     positions: tuple[int, ...] = (-1,)
     align_weight: float = 0.1
-    # The width of the fixed subspace the alignment is confined to (context.md §8.5,
+    # The width of the fixed subspace the alignment is confined to (docs §8.5,
     # third step). `None` aligns the whole vector, as the reported experiment does; a
     # width asks `run_training` for a basis of that width.
     align_subspace: int | None = None

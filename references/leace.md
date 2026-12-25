@@ -148,7 +148,7 @@ arXiv v4 の PDF の末尾には，本文と別に番号を振った1頁が付�
 
 ## 位置づけ
 
-研究文書（`.claude/context.md`）は LEACE に触れていない．本研究は性質を除く介入をしていない（研究文書 §A.4）ので，本研究は LEACE を使っていない．関わるのは，研究文書が引く amnesic probing（Elazar ら．§A.4，→ [amnesic-probing.md](amnesic-probing.md)）の側である：本論文は §5.3 で，amnesic probing の実験を INLP の代わりに LEACE でやり直し，INLP は 20 反復で階数を 360 減らすのに対し LEACE は 17 しか減らさないと報告する．
+研究文書（`docs/`）は LEACE に触れていない．本研究は性質を除く介入をしていない（研究文書 §A.4）ので，本研究は LEACE を使っていない．関わるのは，研究文書が引く amnesic probing（Elazar ら．§A.4，→ [amnesic-probing.md](amnesic-probing.md)）の側である：本論文は §5.3 で，amnesic probing の実験を INLP の代わりに LEACE でやり直し，INLP は 20 反復で階数を 360 減らすのに対し LEACE は 17 しか減らさないと報告する．
 
 ## 射程の外
 

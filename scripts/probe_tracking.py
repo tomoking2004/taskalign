@@ -1,7 +1,7 @@
 """Measure the runs of §8.5's fourth step: how hard the answer leans on the site, and whether
 the tracking kept up.
 
-context.md §8.5's fourth step measures the answer subspace `J(U_32)` again every 500 steps
+docs §8.5's fourth step measures the answer subspace `J(U_32)` again every 500 steps
 while a run trains, and aligns inside the latest; its table asks whether the answer still
 comes to lean on the site less. The table is read from the relative sensitivity of §A.4's
 third stage, measured as `probe_direction.py` measures the third step's: at the site the

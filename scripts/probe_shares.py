@@ -1,6 +1,6 @@
 """Read what pruning does to the baseline, at each share kept, before anything is aligned.
 
-context.md §8.6 trains the baseline at seed 42 on the whole model and with 75, 50, 25 and
+docs §8.6 trains the baseline at seed 42 on the whole model and with 75, 50, 25 and
 12.5% of every block's heads and neurons (`sweep.py limit`). Two things are read from each:
 the accuracy, and how hard the answer leans on layer 16's last prompt token — the relative
 sensitivity, measured as `probe_pruning.py` measures it. The second is §8.6's check that

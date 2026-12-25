@@ -2,7 +2,7 @@
 
 The deck runs in one order: what was done since the last report, the questions taken at
 the conference, what the language model is given and which positions the experiments
-name, why the alignment may go unused, and the five experiments of context.md §8 with
+name, why the alignment may go unused, and the five experiments of docs §8 with
 where each stands. Then every experiment with a result on file gets its result slides,
 each opening on why it is looked at and saying how it was measured, and the experiments
 without one share a single "今後" slide that gives their methods alone, so no slide

@@ -1,6 +1,6 @@
 """Ask how hard the readout leans on the site, and whether alignment changed that.
 
-context.md §A.4's first two stages answered where the aligned structure sits and could not
+docs §A.4's first two stages answered where the aligned structure sits and could not
 answer whether the model uses it. The two readings they left open — neutral and bypassed —
 differ in *dependence*: bypass means the answer came to rely on the constrained site less,
 neutrality means it did not. The second stage already computes the quantity that separates
@@ -36,7 +36,7 @@ The measurement itself (`sensitivities`) lives in `taskalign.analysis.jacobian`,
 §8.5's third step reads its own runs by it.
 
 Reads the reported runs, or with `retake` the runs that retake them at five seeds
-(context.md §8), and files the latter under `analyses/retake/`.
+(docs §8), and files the latter under `analyses/retake/`.
 """
 
 from __future__ import annotations
@@ -156,7 +156,7 @@ if __name__ == "__main__":
     for arm in ARMS:
         print(f"{arm:>10}" + "".join(f"{summary[arm][str(m)]:>14.4f}" for m in DIMS))
 
-    # Paired the way context.md §4.3 pairs everything: the ratio is taken within each
+    # Paired the way docs §4.3 pairs everything: the ratio is taken within each
     # seed and the ratios averaged — the number the document's table carries. The
     # ratio of the mean sensitivities is close but not it, and printing that instead
     # would put two conventions behind one comparison.

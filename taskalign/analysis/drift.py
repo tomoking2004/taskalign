@@ -1,5 +1,5 @@
 """How far a representation moves when the image is perturbed, read against how far an
-unrelated image would move it — the measurement of context.md §A.6.
+unrelated image would move it — the measurement of docs §A.6.
 
 Wani et al. (arXiv:2602.06652) measure the cosine distance 1 − cos between the hidden state
 of a base input and that of a perturbed one, and read it against a control: the distances
@@ -26,7 +26,7 @@ the same questions in the same order before any are compared.
 
 **Cohen's d pools the two variances by their degrees of freedom.** The paper does not say how
 the denominator is formed. `cohens_d` weights each side's unbiased variance by its count
-less one, the form context.md §4.4's separation already uses, so the study has one d.
+less one, the form docs §4.4's separation already uses, so the study has one d.
 
 **Generation is greedy and the answers are matched exactly.** Wani et al. take as the answer
 the listed option with the highest log-likelihood (their §3.1); GQA lists no options, so

@@ -1,6 +1,6 @@
 """Read the runs of §8.5's third step, and name the outcome. No GPU.
 
-context.md §8.5's third step aligns inside the answer subspace its seed's baseline pulled
+docs §8.5's third step aligns inside the answer subspace its seed's baseline pulled
 back, and asks of the runs trained so whether the answer leans on the site less than the
 baseline's does, and whether that is the labels' doing. What each outcome means was
 written down before the runs existed, as the same table the second step reads; this
@@ -18,7 +18,7 @@ unconfined proposal's sensitivity falls. Beside them, whether the fixed subspace
 still where the answer moves after training, against the yardstick of two baselines'.
 
 Every run is the job's own: the baseline and the unconfined proposal are the retake's,
-trained beside the aligned arms (context.md §8, the opening). The relative sensitivities
+trained beside the aligned arms (docs §8, the opening). The relative sensitivities
 come from `probe_direction.py`, and a file it wrote for other runs than the ones finished
 now is refused. Under $TASKALIGN_DEBUG (a trial) it reads the trial's.
 """

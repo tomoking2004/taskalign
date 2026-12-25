@@ -4,16 +4,16 @@
 % ソースが同じでも作成日時とフォントの名が変わり，pdf のバイトの8割余りが変わる．
 % 組版原則は ../principles.md ——プリアンブルへの追加・変更はそちらの規則に従う．
 %
-% 執筆の親文書は .claude/context.md である．各節の〔執筆メモ〕に対応する節番号を記した．
-% 本文の執筆の前提とした測定（表現の頑健性の向きを決める乱数種の追加，context.md §8.1）は 2026-11-06 に済んだので，本文は 2026-11-13 から書く．残る §8.2〜§8.4 は今後の課題として書く．
+% 執筆の親文書は docs/ である．各節の〔執筆メモ〕に対応する節番号を記した．
+% 本文の執筆の前提とした測定（表現の頑健性の向きを決める乱数種の追加，研究文書 §8.1）は 2026-11-06 に済んだので，本文は 2026-11-13 から書く．残る §8.2 から §8.4 は今後の課題として書く．
 \documentclass[report]{jsbook}
-\usepackage{amsmath,amssymb}% 本文の数式は context.md の形をそのまま使う（\mathbb・\varnothing に要る）
+\usepackage{amsmath,amssymb}% 本文の数式は研究文書の形をそのまま使う（\mathbb・\varnothing に要る）
 \usepackage[dvipdfmx,hidelinks,bookmarksnumbered]{hyperref}
 \usepackage{pxjahyper}
 \hypersetup{pdftitle={視覚言語モデルにおけるタスク類似性に基づく内部表現整合学習に関する検討},
             pdfauthor={中野友晴}}
 
-% 執筆メモ——書くべき内容と出典（context.md の節）を PDF 上に印字する．
+% 執筆メモ——書くべき内容と出典（研究文書の節）を PDF 上に印字する．
 % 本文を書き入れた節から順に，この行を消していく．脱稿時にはすべて消えている．
 \newcommand{\draftnote}[1]{%
   \begin{quote}\small〔執筆メモ〕#1\end{quote}}
@@ -49,7 +49,7 @@
 
 視覚言語モデル（VLM）は画像とテキストを包括的に理解するモデルであり，視覚的質問応答などに応用されている．VLMの内部表現は，答えが同じ質問でも，画像の違いに伴い大きく変わることがある．これは，「見つける」，「たどる」，「答える」といった人間が回答を行う手続きの特徴について，VLMが一貫した内部表現を獲得していない可能性を示唆する．そこで本研究では，回答の手続きを各段階の操作の名前の並びとして明示的に扱い，手続きが一致する質問同士の内部表現を近づける，タスク類似性に基づく内部表現整合学習を検討する．実験の結果，類似タスクにおける内部表現の一貫性は回答の正解率には大きくは寄与しないことが確認できた．
 
-\draftnote{上の303字は，教授が了承して提出した予稿（../pcsj-imps-2026/manuscript.tex，2026-10-16）のアブストラクトと同文．これを種に，読み手の知る地点から書き直して800字程度へ広げる（流れは VLM とは何か→従来の課題→提案と期待→結果）．表現の頑健性の結果（context.md §0・§A.6．加工による動きを画像を差し替えたときの動きで割った比では整合前より小さいが，距離そのものでは逆を向く）も一文で入れる．}
+\draftnote{上の303字は，教授が了承して提出した予稿（../pcsj-imps-2026/manuscript.tex，2026-10-16）のアブストラクトと同文．これを種に，読み手の知る地点から書き直して800字程度へ広げる（流れは VLM とは何か→従来の課題→提案と期待→結果）．表現の頑健性の結果（研究文書 §0・§A.6．加工による動きを画像を差し替えたときの動きで割った比では整合前より小さいが，距離そのものでは逆を向く）も一文で入れる．}
 
 \tableofcontents
 
@@ -69,7 +69,7 @@
 \draftnote{指導教員・研究室・（あれば）計算資源等への謝辞．最後に書く．}
 
 % ---------------- 参考文献 ----------------
-% context.md の参考文献と references/ のノートに対応．並びは本文での初出順（../principles.md）．
+% 研究文書の参考文献と references/ のノートに対応．並びは本文での初出順（../principles.md）．
 \begin{thebibliography}{99}
 \bibitem{wani} F. A. Wani {\it et al.}, ``Same Answer, Different Representations: Hidden Instability in VLMs,'' arXiv:2602.06652, 2026.
 \bibitem{elazar} Y. Elazar {\it et al.}, ``Amnesic Probing: Behavioral Explanation with Amnesic Counterfactuals,'' {\it TACL}, vol. 9, pp. 160--175, 2021.

@@ -1,6 +1,6 @@
 """Measure the runs of §8.5's third step: how hard the answer leans on the site, and where.
 
-context.md §8.5's third step confines the alignment to a fixed subspace — the answer
+docs §8.5's third step confines the alignment to a fixed subspace — the answer
 directions `J(U_32)` its seed's baseline pulled back — and asks whether the answer still
 comes to lean on the site less. Its table is read from the relative sensitivity of §A.4's
 third stage, measured exactly as §A.4 measured it: at the site the runs aligned (layer 16,

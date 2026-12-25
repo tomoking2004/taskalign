@@ -1,6 +1,6 @@
 """Ask whether the alignment was routed around, or merely turned out to be neutral.
 
-context.md §5.2 reports that accuracy did not move. Two different worlds produce that
+docs §5.2 reports that accuracy did not move. Two different worlds produce that
 number. In one the aligned structure is part of how the answer gets made and simply costs
 nothing; in the other the model satisfied the loss in directions the rest of the network
 never reads, and the probe in §5.1 is reading a side channel. Removing the projection head
@@ -27,13 +27,13 @@ reports — a mismatch means the checkpoint and the saved representations are no
 same run. And the width `m` is swept, because a conclusion that survives only at one width
 is a property of that width.
 
-This is the first of the three stages in context.md §A.4. It answers "is the signature in
+This is the first of the three stages in docs §A.4. It answers "is the signature in
 the directions the output layer reads", not "did this arm come to depend on the site less
 than that one" — the latter needs the propagation from the site to the final layer, and is
 only worth its cost if this stage comes back undecided.
 
 Reads the reported runs, or with `retake` the runs that retake them at five seeds
-(context.md §8), and files the latter under `analyses/retake/`. What it prints per seed
+(docs §8), and files the latter under `analyses/retake/`. What it prints per seed
 is what a reading of the signs needs; how many of five seeds must agree is not decided
 here (§8, the opening).
 """
@@ -175,7 +175,7 @@ if __name__ == "__main__":
 
     print("\ngain over baseline (proposal − baseline), against the random span of each width")
     # Δ seed by seed, with its interval: what a reading of the signs or of the interval
-    # needs, filed without choosing between them (context.md §8, the opening).
+    # needs, filed without choosing between them (docs §8, the opening).
     deltas: dict[str, dict[str, Any]] = {}
     for m in DIMS:
         for side in ("in", "outside"):

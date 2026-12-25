@@ -1,6 +1,6 @@
 """Ask whether alignment made the representation steadier under image perturbation.
 
-context.md §1.1 starts from Wani et al.'s observation that a VLM's hidden state can move far
+docs §1.1 starts from Wani et al.'s observation that a VLM's hidden state can move far
 while its answer stays put, and §A.6 is the question that observation leaves for this
 study: when the image is perturbed in ways that preserve the answer, does the aligned
 representation move less than the unaligned one, the same, or more? Every analysis before
@@ -30,7 +30,7 @@ A trial of a whole job ($TASKALIGN_DEBUG) is another matter: it measures the fir
 where the next step of the trial reads them.
 
 Reads the five seeds of §8.1, or with `retake` the five that retake the reported arms
-(context.md §8), filed under `analyses/retake/`.
+(docs §8), filed under `analyses/retake/`.
 """
 
 from __future__ import annotations
@@ -71,7 +71,7 @@ LIMIT: int | None = None
 # What a trial of a whole job measures of its runs (see the module docstring).
 DEBUG_LIMIT = 16
 
-# The runs compared. context.md §8.1 fixed five seeds before any of the added runs existed.
+# The runs compared. docs §8.1 fixed five seeds before any of the added runs existed.
 RUNS  = chosen_runs(__doc__, ROBUSTNESS_RUNS)
 SEEDS = RUNS.seeds
 
@@ -130,7 +130,7 @@ def print_run(summary: dict[str, Any]) -> None:
 
 def compare(results: Results, layers: Sequence[int]) -> dict[str, Any]:
     """The arms summarised over seeds and differenced within each seed, for every family,
-    layer and compared quantity — context.md §4.3's arithmetic, through `statistics`."""
+    layer and compared quantity — docs §4.3's arithmetic, through `statistics`."""
     reference, *aligned = ARMS
     pairs = [(arm, reference) for arm in aligned] + [tuple(aligned)]
     seeds = sorted(int(seed) for seed in results[reference])

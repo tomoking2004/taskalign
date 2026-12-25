@@ -17,7 +17,7 @@ supply them:
   is a fact about the run rather than a division of the dataset size.
 
 Reads the nine reported runs, or with `retake` the fifteen that retake them at five seeds
-(context.md §8), and files the latter under `analyses/retake/`.
+(docs §8), and files the latter under `analyses/retake/`.
 """
 
 from __future__ import annotations

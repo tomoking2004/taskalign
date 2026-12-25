@@ -1,6 +1,6 @@
 """Where the answer depends: §A.4's relative sensitivity, at every layer and position.
 
-context.md §A.4 measured how hard the readout leans on one site — layer 16, the last
+docs §A.4 measured how hard the readout leans on one site — layer 16, the last
 prompt token — and found that alignment loosened it. §8.5 asks the same of everywhere
 else, to choose where to align next. The quantity is unchanged,
 
@@ -19,7 +19,7 @@ question word of every prompt in one column. A question column further out is av
 over the prompts long enough to reach it, and says how many those were.
 
 **The tail is kept apart from the map, with the question's last token.** Those are the
-positions that have read the whole question (context.md §8.5, second step) — the only
+positions that have read the whole question (docs §8.5, second step) — the only
 candidates for moving the alignment — and they are kept at every width and at every
 prefix of the prompt set, where the map itself is kept at one width only.
 
@@ -72,7 +72,7 @@ PREFIXES = (8, 16, 32, 48, 64)
 TRIAL_PROMPTS = PREFIXES[0]
 
 # The width a choice or a verdict is read at, fixed before the map was measured
-# (context.md §8.5, 2026-11-20). §A.4 reports three widths and a rule needs one: the
+# (docs §8.5, 2026-11-20). §A.4 reports three widths and a rule needs one: the
 # middle one is neither the width at which alignment's effect was largest (8) nor the
 # one at which it was smallest (128). The other two are reported beside it.
 PRIMARY_DIM = 32
@@ -163,7 +163,7 @@ def site_sensitivity(
 def choose_positions(
     baselines: Sequence[dict[str, Any]], layer: int, dim: int = PRIMARY_DIM
 ) -> dict[str, Any]:
-    """Where to align next, by the rule context.md §8.5 fixed before the map existed.
+    """Where to align next, by the rule docs §8.5 fixed before the map existed.
 
     Among the positions that have read the whole question, the one the baseline's answer
     depends on most, at the layer already aligned. If that is the last prompt token —
@@ -185,7 +185,7 @@ def choose_positions(
     }
 
 
-# The rows of the table context.md §8.5 fixed for its second and third steps, in its order.
+# The rows of the table docs §8.5 fixed for its second and third steps, in its order.
 OUTCOMES = (
     "falls_by_labels",
     "falls_not_by_labels",

@@ -36,7 +36,7 @@ class Subspace(NamedTuple):
     """A fixed subspace the alignment is confined to, and where it was taken from.
 
     `basis` is `(H, m)` with orthonormal columns; the alignment loss then sees `basis^T h`
-    in place of `h` (context.md §8.5, third step). `source` names what produced it, so a
+    in place of `h` (docs §8.5, third step). `source` names what produced it, so a
     run's record says which weights its subspace came from.
     """
 
@@ -49,7 +49,7 @@ class Subspace(NamedTuple):
 
 
 class Pruning(NamedTuple):
-    """Which of the language model's components a run keeps (context.md §8.6).
+    """Which of the language model's components a run keeps (docs §8.6).
 
     `heads` is `(D, A)` and `neurons` `(D, N)`, true where one is kept; `keep` is the share
     asked for, before rounding to whole components, and `source` says what chose them. The
@@ -72,7 +72,7 @@ class Pruning(NamedTuple):
 
 
 class Tracker(NamedTuple):
-    """How the subspace is measured again while the run trains (context.md §8.5, fourth step).
+    """How the subspace is measured again while the run trains (docs §8.5, fourth step).
 
     `measure` is handed the model with the weights the optimizer evaluates in place, in
     evaluation mode, and returns an `(H, width)` orthonormal basis on the CPU. It is
@@ -417,7 +417,7 @@ class Trainer(BaseTrainer):
 
         The reported experiment constrains the *raw* hidden state (no learnable head), so
         a rise in separation is attributable to `h` itself and the hypothesis stays
-        falsifiable (context.md §3.3). §8.5's third step confines the loss to the
+        falsifiable (docs §3.3). §8.5's third step confines the loss to the
         directions that move the answer, and keeps that property by holding the basis
         fixed: nothing here is learned, so the loss cannot be met by moving a projection
         instead of the representation. The fourth step's basis is replaced as training goes,

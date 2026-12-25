@@ -1,6 +1,6 @@
 """Read the runs of §8.6, and name the row of its table. No GPU.
 
-context.md §8.6 aligns a model with half its parts pruned as §5 aligned the whole one, and
+docs §8.6 aligns a model with half its parts pruned as §5 aligned the whole one, and
 wrote down beforehand what each outcome would mean. The readings are taken at the width
 fixed beforehand, pairing runs by seed:
 

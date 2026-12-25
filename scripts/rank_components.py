@@ -1,6 +1,6 @@
 """Rank the language model's attention heads and MLP neurons by how much the answer needs them.
 
-context.md §8.6 prunes SmolVLM before aligning it, and keeps in every block the components
+docs §8.6 prunes SmolVLM before aligning it, and keeps in every block the components
 the answer's loss moves with most: Michel et al.'s head importance, taken of MLP neurons
 too (`taskalign.analysis.components` says what was decided here and not in the paper). This
 measures it once, on the pretrained weights, over 1,024 questions drawn at random from the

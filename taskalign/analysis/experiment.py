@@ -4,13 +4,13 @@ The main results rest on nine runs — three arms at three seeds, filed under on
 timestamp. Naming them here means the scripts cannot drift apart about which experiment
 is being reported, and pointing them all at a later one is a single edit.
 
-One question reads further. The robustness measurement (context.md §8.1) left its
+One question reads further. The robustness measurement (docs §8.1) left its
 direction undecided at three seeds, so two more were fixed in advance and trained as a
 batch of their own; it alone reads all five. The two batches are told apart by seed —
 a seed fixes the initialisation and the batch order, not the day the run happened — so
 every reader below finds a run's batch from its seed unless it is told otherwise.
 
-A third set retakes the first two (context.md §8, the opening): the three arms at all five
+A third set retakes the first two (docs §8, the opening): the three arms at all five
 seeds, trained by one job in one version of the code and filed under the variant
 `retake`. The analyses behind §4.4, §5 and §A.1–§A.4 and §A.6 read whichever set they
 are told to (`RunSet`), and file what they measure under its name, so a retake never
@@ -123,7 +123,7 @@ CHECKPOINT_NAME  = "best.pth"
 
 # The runs beyond the reported experiment, by the variant name their directories carry
 # (`scripts/sweep.py` writes them). A variant changes one setting of the reported
-# proposal: the layer aligned (context.md §A.5), the alignment weight (§8.4), or the
+# proposal: the layer aligned (docs §A.5), the alignment weight (§8.4), or the
 # prompt position aligned (§8.5, second step). The first two run at one seed, to see a
 # curve's shape; the relocation runs both aligned arms at the reported seeds, because its
 # verdict is an interval against the baseline, which no position reaches and so needs no
@@ -134,7 +134,7 @@ SWEEP_SEEDS       = (42,)
 RELOCATED         = "relocated"
 RELOCATED_ARMS: tuple[Arm, ...] = ("proposal", "ablation")
 
-# The job context.md §8 opens with: the retake of the reported arms at five seeds, and
+# The job docs §8 opens with: the retake of the reported arms at five seeds, and
 # §8.5's third step, whose two arms align inside the answer subspace their seed's retake
 # baseline pulls back (`taskalign.analysis.jacobian.answer_subspace`).
 RETAKE            = "retake"
@@ -418,7 +418,7 @@ def align_subspace(
 ) -> torch.Tensor:
     """The fixed `(H, m)` basis a run aligned inside, as the run saved it.
 
-    Only a run of context.md §8.5's third step has one: the subspace its seed's baseline
+    Only a run of docs §8.5's third step has one: the subspace its seed's baseline
     pulled back, which the run was handed before it trained and kept beside its results.
     """
     path = _snapshot(arm, seed, variant, timestamp) / "metrics" / "subspace.pt"
@@ -432,7 +432,7 @@ def tracked_subspaces(
 ) -> dict[str, Any]:
     """The subspaces a run measured while it trained, as the run saved them.
 
-    Only a run of context.md §8.5's fourth step has them: `steps`, the training step each
+    Only a run of docs §8.5's fourth step has them: `steps`, the training step each
     was measured at; `bases`, `(K, H, m)`; `cosines`, the mean principal cosine of each
     after the first with the one before it; `seconds`, how long each measurement took;
     and the tracker's `dim`, `every` and `source`.
@@ -638,7 +638,7 @@ def trained_model(
     `layers` is the caller's, not the run's: the run constrained one layer, and an
     analysis may read that one, or that one beside another, without changing which it
     was. The base checkpoint is asserted against what the run recorded (`MODEL`). A run
-    trained pruned (context.md §8.6) carries its masks among its parameters, and comes back
+    trained pruned (docs §8.6) carries its masks among its parameters, and comes back
     pruned the same way.
     """
     trained = weights(arm, seed, variant, timestamp, model=MODEL)

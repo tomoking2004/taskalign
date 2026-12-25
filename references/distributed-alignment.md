@@ -10,7 +10,7 @@
 
 モデルの内部表現が高水準の変数を担っているかを，**入れ替え介入の一致率（IIA）で測る**枠組みである．低水準・高水準のモデルは凍結し，対応づけ（回転）だけを学習する．目的関数は interchange intervention training（IIT）のものを借りる——"In this paper, we use IIT objectives to learn an alignment between a high-level causal model and a deep learning model."（§2）．
 
-本研究の研究文書（`.claude/context.md`）は「読み取れること」と「使われること」を分ける（§6）が，本論文を引いていない．本研究が「使われること」の側を測るのは第16層の相対感度（§5.3，§A.4）であり，入れ替え介入は行っていない．
+本研究の研究文書（`docs/`）は「読み取れること」と「使われること」を分ける（§6）が，本論文を引いていない．本研究が「使われること」の側を測るのは第16層の相対感度（§5.3，§A.4）であり，入れ替え介入は行っていない．
 
 ## 主張
 

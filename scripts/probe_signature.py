@@ -20,7 +20,7 @@ The arms are probed through the same splits with the same settings, so the only 
 between their numbers is the representation itself.
 
 Reads the reported runs, or with `retake` the runs that retake them at five seeds
-(context.md §8), and files the latter under `analyses/retake/`.
+(docs §8), and files the latter under `analyses/retake/`.
 """
 
 from __future__ import annotations

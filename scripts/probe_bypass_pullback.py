@@ -1,6 +1,6 @@
 """Ask the bypass question again, with the output layer's directions carried to the site.
 
-This is the second of the three stages in context.md §A.4, and it runs because the first
+This is the second of the three stages in docs §A.4, and it runs because the first
 did not decide. There, the answer directions were read off the output layer and applied to
 the sixteenth layer's vector as they stood — the two spaces have the same width, but they
 are not the same space, and the first stage assumed they were. What it found is what a bad
@@ -30,7 +30,7 @@ The pullback itself (`pull_back`, `orthonormal`) lives in `taskalign.analysis.ja
 because §8.5's third step builds the subspace it aligns inside the same way.
 
 Reads the reported runs, or with `retake` the runs that retake them at five seeds
-(context.md §8), and files the latter under `analyses/retake/`. What it prints per seed
+(docs §8), and files the latter under `analyses/retake/`. What it prints per seed
 is what a reading of the signs needs; how many of five seeds must agree is not decided
 here (§8, the opening).
 """
@@ -195,7 +195,7 @@ if __name__ == "__main__":
 
     print("\ngain over baseline (proposal − baseline), against the random span of each width")
     # Δ seed by seed, with its interval: what a reading of the signs or of the interval
-    # needs, filed without choosing between them (context.md §8, the opening).
+    # needs, filed without choosing between them (docs §8, the opening).
     deltas: dict[str, dict[str, Any]] = {}
     for m in DIMS:
         for side in ("in", "outside"):

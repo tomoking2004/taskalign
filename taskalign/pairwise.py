@@ -37,7 +37,7 @@ def pairwise_equal(labels: Sequence[Hashable], device: torch.device) -> torch.Te
 def principal_cosines(a: torch.Tensor, b: torch.Tensor) -> torch.Tensor:
     """The cosines of the principal angles between two subspaces, each `(H, m)` orthonormal.
 
-    All 1 for one subspace, falling as the two part; context.md reads their mean. Taken in
+    All 1 for one subspace, falling as the two part; docs reads their mean. Taken in
     float64, where the singular values of `a^T b` are good to far below the differences
     read between them, and clamped at 1, which rounding can step past.
     """

@@ -1,4 +1,4 @@
-"""Measure every dataset-level number context.md states. No GPU, no trained model.
+"""Measure every dataset-level number docs states. No GPU, no trained model.
 
 These are the claims a reader can check before any model is involved: how the task
 signatures are distributed, how many questions cannot be paired, whether the three

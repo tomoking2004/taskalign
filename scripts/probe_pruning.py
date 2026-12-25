@@ -1,6 +1,6 @@
 """Measure §8.6's runs: how hard the answer leans on the site, with and without pruning.
 
-context.md §8.6 aligns the pruned model at the site the reported experiment aligned, and
+docs §8.6 aligns the pruned model at the site the reported experiment aligned, and
 asks whether the answer still comes to lean on it less. The quantity is the relative
 sensitivity of §A.4's third stage, measured as `probe_direction.py` and `probe_tracking.py`
 measure it: at layer 16's last prompt token, along each run's own answer directions, over

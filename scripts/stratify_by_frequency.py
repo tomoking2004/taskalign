@@ -19,7 +19,7 @@ of a point the check enforces, and quoting them interchangeably is how a documen
 with two spreads for one quantity.
 
 Reads the reported runs, or with `retake` the runs that retake them at five seeds
-(context.md §8), and files the latter under `analyses/retake/`. The report set is what
+(docs §8), and files the latter under `analyses/retake/`. The report set is what
 the runs answered — all of testdev, except in a trial run, which answers its head.
 """
 

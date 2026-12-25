@@ -1,7 +1,7 @@
 """Differentiating the readout with respect to the constrained site.
 
 Two measurements need the same backward pass and differ only in what they keep of it.
-context.md §A.4's second stage asks *where* the answer directions land at the site, and
+docs §A.4's second stage asks *where* the answer directions land at the site, and
 keeps the mean direction. Its third stage asks *how far* the readout moves when the site
 does, and keeps the length. Both live here so the two cannot disagree about which layer,
 which position, or which prompts they are talking about.
@@ -24,7 +24,7 @@ remain.
 
 **The same backward reaches every layer.** The readout's gradient with respect to one
 hidden state costs a backward pass, and the pass visits every earlier hidden state on its
-way — so asking for all of them at once (`vjp_everywhere`, context.md §8.5) costs what
+way — so asking for all of them at once (`vjp_everywhere`, docs §8.5) costs what
 asking for the site alone does.
 
 **The row taken is the site's own.** The gradient comes back for every position, but the
@@ -234,7 +234,7 @@ def answer_subspace(
 
 
 def answer_tracker(m: int, prompts: int, batch_size: int) -> Tracker:
-    """What measures `J(U_m)` of a model while it trains (context.md §8.5, fourth step).
+    """What measures `J(U_m)` of a model while it trains (docs §8.5, fourth step).
 
     The same measurement as `answer_subspace` — the same prompts, answer rows and width —
     taken on the model as the trainer hands it over rather than on a checkpoint, with its

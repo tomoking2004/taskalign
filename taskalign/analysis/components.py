@@ -1,6 +1,6 @@
 """Which components of the language model to keep, and what the pruned runs say.
 
-context.md §8.6 asks whether the answer stays independent of the aligned site once the
+docs §8.6 asks whether the answer stays independent of the aligned site once the
 model has no spare parts to answer with. The parts are the query heads of each attention
 layer and the neurons in the middle of each MLP. What each is worth and which to keep are
 decided here, as is the reading of the runs that follow (`pruned_outcome`).

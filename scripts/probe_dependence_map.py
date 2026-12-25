@@ -1,7 +1,7 @@
 """Map where the answer depends — every layer, every prompt position — and choose a site.
 
 `probe_dependence.py` measured how hard the readout leans on the aligned site and found
-that alignment loosened it (context.md §A.4). The question that leaves is whether the
+that alignment loosened it (docs §A.4). The question that leaves is whether the
 structure would be used if it were built somewhere else, and the first thing that needs is
 a map of where the answer depends at all (§8.5, first step). This measures the same
 relative sensitivity at every block's output and every prompt position, from the same

@@ -4,7 +4,7 @@ The study measured one configuration: alignment weight 0.1, on layer 16, at the 
 prompt token. Everything it concludes is therefore about that point. This runs the
 neighbouring ones, one setting at a time:
 
-    python scripts/sweep.py strength    alignment weight 0.03, 0.3 and 1.0 (context.md §8.4)
+    python scripts/sweep.py strength    alignment weight 0.03, 0.3 and 1.0 (docs §8.4)
     python scripts/sweep.py layer       layer 8 and layer 24 (§A.5)
     python scripts/sweep.py position    the position the map chose (§8.5, second step)
     python scripts/sweep.py direction   the answer directions alone (§8.5, third step)
@@ -26,10 +26,10 @@ baseline arm, and weight 0.1 *is* the reported proposal.
 and whether that is the labels' doing — so it runs both aligned arms at the reported
 seeds. Where to align is not written in this file. `probe_dependence_map.py reported`
 chose it from the baseline's map by a rule fixed beforehand, and this trains what that
-wrote. Its baseline is the reported one, which context.md §8 has since ruled out: the
+wrote. Its baseline is the reported one, which docs §8 has since ruled out: the
 step is to be trained again after `direction` and `retake`, with a baseline of its own.
 
-`direction` and `retake` are the one job context.md §8 opens with, in two stages.
+`direction` and `retake` are the one job docs §8 opens with, in two stages.
 `direction` trains, seed by seed, the baseline and the proposal as reported, then the
 proposal and the ablation aligned inside the answer subspace `J(U_32)` of that seed's
 baseline (§8.5, third step) — so each seed's baseline finishes before the runs that need

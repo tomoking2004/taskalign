@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# The jobs context.md §8 opens with, as stages that record themselves. All of them have run:
+# The jobs docs §8 opens with, as stages that record themselves. All of them have run:
 # §8.6 in two stages (2026-12-22 to 25), and before it §8.5's fourth step (2026-12-14 to 16),
 # and §8.5's third step with the reported results trained and measured again at seeds 42–46
-# (2026-12-04 to 08). The next job is not decided yet (context.md §8).
+# (2026-12-04 to 08). The next job is not decided yet (docs §8).
 #
 #   bash scripts/run_plan.sh                         the last job run: check, then compress
 #   bash scripts/run_plan.sh check                   only make sure the machine is ready
@@ -30,7 +30,7 @@
 # it: the trial's runs are pruned by the importance that `limit`'s trial measures. The stages
 # of the job before them — the map, the strengths, and the second step's positions — are gone
 # from here. The first two finished (2026-11-25 and 26), and the third is to be trained again,
-# with a baseline of its own (context.md §8), so starting it here would compare it with the
+# with a baseline of its own (docs §8), so starting it here would compare it with the
 # old one.
 #
 # It runs from a git worktree checked out at the commit it starts from, and records into
@@ -172,7 +172,7 @@ stage_limit() {
     # shellcheck disable=SC2046
     record "chore: add the baseline at each share kept
 
-context.md §8.6: the importance of every attention head and MLP neuron
+docs §8.6: the importance of every attention head and MLP neuron
 of the language model, over 1,024 training questions; the baseline at
 seed 42 on the whole model and at each share kept; and each one's
 accuracy, and how hard its answer leans on layer 16." \
@@ -189,7 +189,7 @@ stage_compress() {
     # shellcheck disable=SC2046
     record "chore: add the runs aligned on the pruned model
 
-context.md §8.6: the three arms on the model pruned to half, and the
+docs §8.6: the three arms on the model pruned to half, and the
 whole model's baseline and proposal, at seeds 42-44; how hard each
 run's answer leans on layer 16; and the row of the section's table." \
         analyses/probe-pruning.json analyses/summarize-pruning.json \
@@ -219,7 +219,7 @@ PY
     # shellcheck disable=SC2046
     record "chore: add the runs that track the answer directions
 
-context.md §8.5's fourth step: the baseline, the proposal and the
+docs §8.5's fourth step: the baseline, the proposal and the
 ablation measuring J(U_32) every 500 steps while they train, the two
 aligned arms aligning inside the latest, at seeds 42-46; how hard each
 run's answer leans on layer 16, with the third step's fixed proposals
@@ -238,7 +238,7 @@ stage_direction() {
     # shellcheck disable=SC2046
     record "chore: add the runs aligned inside the answer directions
 
-context.md §8.5's third step: the baseline and the proposal, and the
+docs §8.5's third step: the baseline and the proposal, and the
 proposal and the ablation aligned inside the subspace J(U_32) pulled
 back from their seed's baseline, at seeds 42-46; how hard each run's
 answer leans on layer 16, and the row of the step's table." \
@@ -260,7 +260,7 @@ stage_retake() {
     # shellcheck disable=SC2046
     record "chore: add the reported results retaken at five seeds
 
-context.md §8: the three arms at seeds 42-46 from one job, and §4.4,
+docs §8: the three arms at seeds 42-46 from one job, and §4.4,
 §5, §A.1-§A.4 and §A.6 measured again from them." \
         analyses/retake $(snapshots retake)
 }

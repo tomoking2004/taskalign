@@ -12,7 +12,7 @@ experiment's baseline and proposal runs; the rest come from `sweep.py`, and are 
 their variant names — a variant that has not finished training is simply not a point yet.
 
 Where `probe_dependence_map.py` has measured a point, its relative sensitivity at the
-aligned site stands beside the other two (context.md §8.4): whether the answer's
+aligned site stands beside the other two (docs §8.4): whether the answer's
 dependence on the site falls as the weight rises is the third thing the curve is for. The
 weights are then read as one curve at the sweep's seed — the reported points at that same
 seed, not at their three-seed mean, so every point on it differs by its weight alone.
@@ -128,7 +128,7 @@ def strength_curve(points: list[dict[str, Any]], seed: int) -> dict[str, Any] | 
 
     `None` until every weight has trained: a curve with a point missing is read as a
     shape it may not have. The sensitivity joins once the map has measured every point,
-    and with it the one thing asked of its shape (context.md §8.4) — whether it falls
+    and with it the one thing asked of its shape (docs §8.4) — whether it falls
     at every step as the weight rises.
     """
     names = ("", *STRENGTH_VARIANTS)

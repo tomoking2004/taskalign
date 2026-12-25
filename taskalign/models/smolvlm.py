@@ -225,7 +225,7 @@ class SmolVLM(nn.Module):
     downstream has to branch on how many were asked for. Leave `layers` unset and no
     representation is produced (nor are hidden states even computed).
 
-    `prune` holds attention heads and MLP neurons of the language model at zero (context.md
+    `prune` holds attention heads and MLP neurons of the language model at zero (docs
     §8.6). The masks are buffers, so a pruned model's state dict says what it is missing;
     a model that was never pruned has none, and loads the state dicts it always did.
     """
@@ -328,7 +328,7 @@ class SmolVLM(nn.Module):
     def output_weight(self) -> torch.Tensor:
         """The output layer's matrix, `(V, H)`: what turns the readout into a score per token.
 
-        The live parameter, for a measurement taken while the model trains (context.md
+        The live parameter, for a measurement taken while the model trains (docs
         §8.5, fourth step). A finished run's is read from its checkpoint instead.
         """
         return self._model.get_output_embeddings().weight
@@ -399,7 +399,7 @@ class SmolVLM(nn.Module):
 
         The derivative of one question's language-model loss — the mean over its supervised
         tokens, as a batch of that question alone would score it — with respect to a factor
-        on the component's output, taken at 1, the model as it is (context.md §8.6). The one
+        on the component's output, taken at 1, the model as it is (docs §8.6). The one
         factor covers every position, so the positions are summed here, signs and all; the
         caller takes the absolute value question by question. Each row has factors of its
         own, which is what keeps the questions of a batch apart in one backward pass.
@@ -510,7 +510,7 @@ class SmolVLM(nn.Module):
         last layer's copy is not computed from the sixteenth's, so nothing can be
         differentiated between them. This hands back the interior instead. It exists for
         one measurement — pulling the output layer's directions back to the constrained
-        site (context.md §A.4).
+        site (docs §A.4).
 
         The site is returned unpooled because a gradient with respect to one row cannot be
         asked for from that row alone: the differentiation target has to be the tensor
@@ -546,7 +546,7 @@ class SmolVLM(nn.Module):
         Indexed as `hidden_states` is: element `l` is block `l`'s output, and element 0
         the embedding. All of them come from one forward, so one backward from the
         readout reaches every layer and every position at once — which is what lets the
-        dependence be mapped (context.md §8.5) at the cost of measuring it at one site.
+        dependence be mapped (docs §8.5) at the cost of measuring it at one site.
 
         The readout is pooled, at the last prompt token, because it is an output rather
         than a target. It comes from the last hidden state, which is what the output layer

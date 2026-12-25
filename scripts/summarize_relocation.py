@@ -1,6 +1,6 @@
 """Read the runs aligned at the site the map chose, and name the outcome. No GPU.
 
-context.md §8.5's second step moves the alignment to where the baseline's answer depends
+docs §8.5's second step moves the alignment to where the baseline's answer depends
 most, and asks two things of the runs trained there: does the answer lean on the new site
 less than the baseline's does, and is that the labels' doing or the loss's. What each
 outcome means was written down before the runs existed, as a table; this computes the

@@ -1,7 +1,7 @@
 """Read the drift measurement against other yardsticks, question by question. No GPU.
 
 `probe_drift.py` reports drift as a percentage of the image-swap control's mean and as
-Cohen's d, and context.md §A.6 decides on the first at layer 16. Both rest on the control
+Cohen's d, and docs §A.6 decides on the first at layer 16. Both rest on the control
 being a fair scale in every arm, and the arms do not share one: the alignment loss
 reshaped the space the vector sits in, so the proposal's control is about five times the
 baseline's and its spread relative to its own mean is about 1.7 times as wide. Whether the
@@ -36,7 +36,7 @@ read beside it, and every one is compared across arms exactly as it is: seed-pai
 the interval of `taskalign.analysis.statistics`.
 
 Reads what `probe_drift.py` measured of §8.1's five seeds, or with `retake` of the five
-that retake the reported arms (context.md §8), filed under `analyses/retake/`.
+that retake the reported arms (docs §8), filed under `analyses/retake/`.
 """
 
 from __future__ import annotations
