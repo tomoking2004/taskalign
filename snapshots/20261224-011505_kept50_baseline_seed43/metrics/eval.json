@@ -1,0 +1,102 @@
+{
+    "config": {
+        "arm": "baseline",
+        "seed": 43,
+        "align_weight": 0.0,
+        "align_pairing": "signature",
+        "layers": [
+            16
+        ],
+        "positions": [
+            -1
+        ],
+        "align_subspace": null,
+        "track_subspace": null,
+        "pruning": {
+            "keep": 0.5,
+            "heads_per_block": [
+                8
+            ],
+            "neurons_per_block": [
+                1280
+            ],
+            "source": "|dL\/dxi| on HuggingFaceTB\/SmolVLM-500M-Instruct, over 1024 questions drawn from train_balanced (seed 0)"
+        },
+        "phase": "testdev"
+    },
+    "test_metrics": {
+        "loss": 0.8223717203660423,
+        "lm_loss": 0.8223717203660423,
+        "intra_sim": 0.9467716446151282,
+        "inter_sim": 0.9162519938939966,
+        "separation": 0.030519650721131584,
+        "separation_d": 1.0724618615524768,
+        "accuracy": 0.46364548463177113
+    },
+    "official_gqa": {
+        "binary": 62.31,
+        "open": 32.96,
+        "accuracy": 46.43,
+        "distribution": 2.07,
+        "scored": 12578.0,
+        "skipped": 0.0,
+        "accuracy_per": {
+            "structural_type": {
+                "choose": 64.66,
+                "compare": 55.35,
+                "logical": 60.45,
+                "query": 32.96,
+                "verify": 64.43
+            },
+            "semantic_type": {
+                "attr": 52.68,
+                "cat": 41.34,
+                "global": 43.95,
+                "obj": 68.38,
+                "rel": 38.28
+            },
+            "steps_number": {
+                "1": 67.09,
+                "2": 40.56,
+                "3": 49.93,
+                "4": 52.71,
+                "5": 58.76,
+                "6": 78.05,
+                "7": 100.0,
+                "8": 100.0,
+                "9": 100.0
+            },
+            "words_number": {
+                "3": 27.15,
+                "4": 42.22,
+                "5": 33.18,
+                "6": 43.25,
+                "7": 45.55,
+                "8": 48.35,
+                "9": 50.2,
+                "10": 52.12,
+                "11": 49.7,
+                "12": 52.98,
+                "13": 51.95,
+                "14": 51.59,
+                "15": 52.32,
+                "16": 53.85,
+                "17": 56.38,
+                "18": 56.58,
+                "19": 51.16,
+                "20": 53.12,
+                "21": 42.11,
+                "22": 75.0,
+                "23": 25.0,
+                "24": 100.0,
+                "25": 100.0
+            }
+        }
+    },
+    "representation_stability": {
+        "intra_sim": 0.9448252320289612,
+        "inter_sim": 0.915206253528595,
+        "separation": 0.02961897850036621,
+        "separation_d": 1.0234709978103638
+    }
+}
