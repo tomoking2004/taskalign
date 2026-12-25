@@ -1,9 +1,9 @@
 """Which components of the language model to keep, and what the pruned runs say.
 
-docs §8.6 asks whether the answer stays independent of the aligned site once the
-model has no spare parts to answer with. The parts are the query heads of each attention
-layer and the neurons in the middle of each MLP. What each is worth and which to keep are
-decided here, as is the reading of the runs that follow (`pruned_outcome`).
+docs §8.6 asks whether alignment still loosens the answer's hold on the aligned site once
+the model has fewer spare parts to answer with. The parts are the query heads of each
+attention layer and the neurons in the middle of each MLP. What each is worth and which to
+keep are decided here, as is the reading of the runs that follow (`pruned_outcome`).
 
 **What a component is worth** is Michel et al.'s head importance: the loss's derivative
 with respect to a factor on the component's output, in absolute value question by question,
@@ -28,8 +28,7 @@ The share is rounded to whole components, halves up: of 15 heads, 75, 50, 25 and
 keep 11, 8, 4 and 2. Ranking within a block only is why the paper's normalisation by layer,
 which rescales a layer as a whole, has nothing to do here.
 
-**How far to prune** is `PRUNED_SHARE`, in `experiment`. It was fixed after the baseline at
-each share had been seen (`probe_shares.py`) and before the pruned model was aligned.
+**How far to prune** is `PRUNED_SHARE`, in `experiment`.
 """
 
 from __future__ import annotations

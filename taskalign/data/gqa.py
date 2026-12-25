@@ -109,14 +109,14 @@ class GQADataset(Dataset[GQASample]):
             if group_by_signature:
                 groups[task_signature(program)].append(record)
             else:
-                # Ungrouped, ``limit`` is simply the leading slice of the file — the
+                # Ungrouped, `limit` is simply the leading slice of the file — the
                 # faithful order, and the one evaluation reports against.
                 ordered.append(record)
                 if limit is not None and len(ordered) >= limit:
                     break
 
         if group_by_signature:
-            # Grouped, ``limit`` is applied to the whole file rather than to a leading
+            # Grouped, `limit` is applied to the whole file rather than to a leading
             # slice. A slice long enough to hold `limit // min` distinct signatures would
             # have to run far past `limit` rows — one GQA signature alone is a quarter of
             # them — so capping the complete picture is both simpler and more
@@ -146,16 +146,16 @@ class GQADataset(Dataset[GQASample]):
         limit: int | None,
         min_samples_per_signature: int,
     ) -> list[dict[str, Any]]:
-        """Select usable samples from signature groups, honouring ``limit`` exactly.
+        """Select usable samples from signature groups, honouring `limit` exactly.
 
-        Groups smaller than ``min_samples_per_signature`` cannot form positive pairs and
+        Groups smaller than `min_samples_per_signature` cannot form positive pairs and
         are dropped. The budget is then *spread* over the surviving signatures rather than
         poured into the first ones: as many signatures as it can afford are opened at
-        ``min_samples_per_signature`` each, and the remainder tops them up evenly. Filling
-        greedily instead would hand a small ``limit`` almost entirely to the largest
+        `min_samples_per_signature` each, and the remainder tops them up evenly. Filling
+        greedily instead would hand a small `limit` almost entirely to the largest
         signature — on GQA one signature is a quarter of the data — leaving
-        ``MPerSignatureSampler`` fewer distinct signatures than a batch needs, and a
-        contrastive batch is built out of *classes*. ``limit`` is met exactly whenever the
+        `MPerSignatureSampler` fewer distinct signatures than a batch needs, and a
+        contrastive batch is built out of *classes*. `limit` is met exactly whenever the
         data allows, so the step count stays predictable; only a genuine shortage of usable
         samples falls short.
         """

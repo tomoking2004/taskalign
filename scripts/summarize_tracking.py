@@ -23,8 +23,8 @@ quantity — and whether each tracked run's last subspace was still where its tr
 weights put the answer directions.
 
 Every run is the job's own but the fixed proposal, which is the third step's: the step's
-values are not for the paper, so that arm was not trained again (2026-12-14). Every
-reading against a baseline is therefore against the job's own. The relative sensitivities
+values are not for the paper, so that arm is not trained again. Every reading against a
+baseline is therefore against the job's own. The relative sensitivities
 and the subspaces after training come from `probe_tracking.py`, and a file it wrote for
 other runs than the ones finished now is refused; the movements come from the runs'
 records. Under $TASKALIGN_DEBUG (a trial) it reads the trial's, with the third step's

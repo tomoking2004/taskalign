@@ -27,12 +27,12 @@ anywhere and not the gain anywhere, but the difference between the pulled-back s
 random span of the same width.
 
 The pullback itself (`pull_back`, `orthonormal`) lives in `taskalign.analysis.jacobian`,
-because §8.5's third step builds the subspace it aligns inside the same way.
+because §8.5's third and fourth steps build the subspaces they align inside the same way.
 
 Reads the reported runs, or with `retake` the runs that retake them at five seeds
-(docs §8), and files the latter under `analyses/retake/`. What it prints per seed
-is what a reading of the signs needs; how many of five seeds must agree is not decided
-here (§8, the opening).
+(docs §8.7), and files the latter under `analyses/retake/`. What it prints per seed
+is what a reading of the signs needs; how many of five seeds must agree is an open question
+(`.ledger/experiments.md`), and nothing here answers it.
 """
 
 from __future__ import annotations
@@ -45,8 +45,11 @@ from train4all.utils import empty_cuda_cache
 
 from taskalign.analysis import (
     ARMS,
+    BATCH,
     CHECKPOINT_NAME,
+    DIMS,
     MODEL,
+    PROMPTS,
     WHERE,
     analysis_path,
     answer_token_rows,
@@ -79,16 +82,6 @@ from taskalign.config import cfg
 from taskalign.models import build_smolvlm
 from taskalign.utils import load_json, save_json
 
-# The same widths the first stage swept, so the two are read on one axis.
-DIMS = (8, 32, 128)
-
-# How much of testdev the Jacobian is averaged over, and in how many pieces. The same
-# prompts are used for every run, so a difference between two pullbacks is a difference of
-# weights. One backward per direction per batch, and a backward costs ~11ms here, so the
-# whole nine runs spend about two minutes inside autograd.
-PROMPTS = 64
-BATCH   = 8
-
 RUNS     = chosen_runs(__doc__)
 SEEDS    = RUNS.seeds
 OUT_PATH = analysis_path(__file__, RUNS)
@@ -120,6 +113,9 @@ if __name__ == "__main__":
     testdev = load_json(cfg.gqa.testdev_questions)
     answer_rows = answer_token_rows({entry["answer"] for entry in testdev.values()}, MODEL)
 
+    # The same prompts for every run, so a difference between two pullbacks is a difference
+    # of weights. One backward per direction per batch, at ~11ms each: about two minutes
+    # inside autograd over nine runs.
     _, processor = build_smolvlm("500M")
     batches = jacobian_batches(processor, PROMPTS, BATCH)
     counted = sum(len(b["prompt_lens"]) for b in batches)
@@ -195,7 +191,7 @@ if __name__ == "__main__":
 
     print("\ngain over baseline (proposal − baseline), against the random span of each width")
     # Δ seed by seed, with its interval: what a reading of the signs or of the interval
-    # needs, filed without choosing between them (docs §8, the opening).
+    # needs, filed without choosing between them (`.ledger/experiments.md`).
     deltas: dict[str, dict[str, Any]] = {}
     for m in DIMS:
         for side in ("in", "outside"):

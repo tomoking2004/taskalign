@@ -10,8 +10,9 @@ choosing the sentence is not a judgement left for the day the numbers arrive.
 The relative sensitivity comes from `probe_dependence_map.py` (its `reported` and
 `position` sets), read at the chosen site — the mean over its positions when the choice
 was all six — and at the width fixed beforehand, with the other widths beside it. The
-accuracy is the official evaluator's. The baseline is the reported one throughout: it has
-no alignment to move, so it was not retrained.
+accuracy is the official evaluator's. The baseline read here is the reported one, which has
+no alignment to move; §8.5 has the step's runs trained beside a baseline of their own, and
+this reads no such baseline yet.
 
 The separation the alignment reached at the new site is reported too, as the check that
 the loss took hold there at all (§4.4) — without it, a sensitivity that did not fall

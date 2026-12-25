@@ -3,8 +3,8 @@
 docs §1.1 starts from Wani et al.'s observation that a VLM's hidden state can move far
 while its answer stays put, and §A.6 is the question that observation leaves for this
 study: when the image is perturbed in ways that preserve the answer, does the aligned
-representation move less than the unaligned one, the same, or more? Every analysis before
-this one read the representations of the unperturbed report set.
+representation move less than the unaligned one, the same, or more? Every other analysis
+reads the images as they are.
 
 This measures it the way the paper does (see `taskalign.analysis.drift` and
 `taskalign.analysis.perturbations`): one pass over the report set per perturbed variant and
@@ -12,12 +12,11 @@ per control, cosine distance to the base pass, read as a percentage of the contr
 and as Cohen's d, at the site the loss touched and at the final layer. Three arms at the
 five seeds of §8.1, so the comparison is the document's usual paired one.
 
-**A run already on file is not measured again.** The nine runs of the reported seeds were
-measured first, and §8.1 adds two seeds to them; what this then has to measure is the six
-runs those two seeds trained. A run is taken from `analyses/` when it was measured under
-everything this would measure it under — the same run, checkpoint, variants, batch size,
-and the whole report set — and measured afresh otherwise. The comparison is always made
-over every seed in `SEEDS`, and both files are written over in full.
+**A run already on file is not measured again**, so adding a seed costs that seed's runs
+alone. A run is taken from `analyses/` when it was measured under everything this would
+measure it under — the same run, checkpoint, variants, batch size, and the whole report
+set — and measured afresh otherwise. The comparison is always made over every seed in
+`SEEDS`, and both files are written over in full.
 
 Set `LIMIT` to a few dozen to prove the wiring before committing the GPU to the full set.
 A trial measures exactly the runs the full pass would, prints them, and writes nothing,
@@ -30,7 +29,7 @@ A trial of a whole job ($TASKALIGN_DEBUG) is another matter: it measures the fir
 where the next step of the trial reads them.
 
 Reads the five seeds of §8.1, or with `retake` the five that retake the reported arms
-(docs §8), filed under `analyses/retake/`.
+(docs §8.7), filed under `analyses/retake/`.
 """
 
 from __future__ import annotations
@@ -211,6 +210,7 @@ def on_file(
             or filed["variants"] != [{"family": v.family, "name": v.name} for v in variants]):
         return results, samples, None
     saved = torch.load(SAMPLES_PATH, weights_only=False)
+    # A file that does not name its runs cannot say which ones it measured, so none is taken.
     measured = filed.get("run_ids", {})
     current = run_ids(RUNS)
     for arm in ARMS:

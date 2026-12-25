@@ -5,9 +5,12 @@ weights behind, and every question the study asks of them afterwards is asked th
 this package. What reads the snapshots runs on a laptop. What reads the weights needs the
 machine that holds them: in `experiment`, `weights`, `trained_model` and
 `require_checkpoints`; and `jacobian`, `dependence` and `drift`, which run the rebuilt
-model (to differentiate it, and on perturbed images) and so need a GPU as well. One
-measurement comes before any run: `component_importance`, in `components`, differentiates the
-pretrained model to say what the pruned runs keep, and needs a GPU but no run.
+model (to differentiate it, and on perturbed images) and so need a GPU as well.
+
+Two measurements are of no finished run, and need a GPU too. `component_importance`, in
+`components`, differentiates the pretrained model to say what the pruned runs keep. The
+tracker `answer_tracker` builds, in `jacobian`, differentiates a model while it trains; the
+trainer calls it.
 """
 
 from .components import (

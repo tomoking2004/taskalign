@@ -18,7 +18,7 @@ unconfined proposal's sensitivity falls. Beside them, whether the fixed subspace
 still where the answer moves after training, against the yardstick of two baselines'.
 
 Every run is the job's own: the baseline and the unconfined proposal are the retake's,
-trained beside the aligned arms (docs §8, the opening). The relative sensitivities
+trained beside the aligned arms (docs §8.7). The relative sensitivities
 come from `probe_direction.py`, and a file it wrote for other runs than the ones finished
 now is refused. Under $TASKALIGN_DEBUG (a trial) it reads the trial's.
 """

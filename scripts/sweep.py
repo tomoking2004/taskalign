@@ -8,7 +8,7 @@ neighbouring ones, one setting at a time:
     python scripts/sweep.py layer       layer 8 and layer 24 (§A.5)
     python scripts/sweep.py position    the position the map chose (§8.5, second step)
     python scripts/sweep.py direction   the answer directions alone (§8.5, third step)
-    python scripts/sweep.py retake      the rest of the reported arms again, at five seeds (§8)
+    python scripts/sweep.py retake      the rest of the reported arms again, at five seeds (§8.7)
     python scripts/sweep.py track       the answer directions, tracked (§8.5, fourth step)
     python scripts/sweep.py limit       the baseline, pruned further and further (§8.6)
     python scripts/sweep.py compress    the arms on the model pruned to half (§8.6)
@@ -26,17 +26,17 @@ baseline arm, and weight 0.1 *is* the reported proposal.
 and whether that is the labels' doing — so it runs both aligned arms at the reported
 seeds. Where to align is not written in this file. `probe_dependence_map.py reported`
 chose it from the baseline's map by a rule fixed beforehand, and this trains what that
-wrote. Its baseline is the reported one, which docs §8 has since ruled out: the
-step is to be trained again after `direction` and `retake`, with a baseline of its own.
+wrote. It trains no baseline, and docs §8.5 has the step's runs trained beside one of their
+own, so that has to be added before this is run.
 
-`direction` and `retake` are the one job docs §8 opens with, in two stages.
+`direction` and `retake` are one job, in two stages (docs §8.5's third step, and §8.7).
 `direction` trains, seed by seed, the baseline and the proposal as reported, then the
 proposal and the ablation aligned inside the answer subspace `J(U_32)` of that seed's
 baseline (§8.5, third step) — so each seed's baseline finishes before the runs that need
 its subspace start. The subspace is pulled back once per seed, in a process of its own,
 and kept beside the baseline's weights; each run aligned inside it keeps a copy with its
 results. `retake` then trains the reported ablation at the same seeds, which completes the
-reported experiment again from one job, at five seeds (§8).
+reported experiment again from one job, at five seeds (§8.7).
 
 `track` is the job of §8.5's fourth step. Seed by seed, it trains the baseline, measuring
 its answer subspace every 500 steps and recording it, and then the proposal and the
@@ -44,7 +44,7 @@ ablation that measure their own subspace every 500 steps and align inside the la
 Nothing waits on another run: each pulls its subspace back from its own weights. The
 measuring is the analyses' (`answer_tracker`), and the trainer calls it
 (`Trainer._track`). The proposal fixed in a subspace, which the step reads beside them,
-is the third step's and is not trained here (§8.5, 2026-12-14).
+is the third step's and is not trained here (§8.5).
 
 `limit` and `compress` are the job of §8.6, in two stages. `limit` trains the baseline at
 one seed with the whole model and with each share of its attention heads and MLP neurons,
@@ -62,12 +62,12 @@ the analyses find a variant's finished run by its name — and a run that alread
 is not trained again, so a sweep that was interrupted resumes where it stopped.
 
 Each run trains in a process of its own, which this one starts and waits for. A run does
-not hand all its host memory back when it returns — the second run of a process starts
-with what the first left — and the peak at the start of the final evaluation is already
-close to what the training machine held (30GB and 7GB of swap). On 2026-11-26 the second
-position run was killed there by the kernel, and took the whole job with it. A process
-that ends gives everything back, whatever was holding it. The subspace is pulled back in
-a process of its own for the same reason: it opens a baseline's 6GB checkpoint.
+not hand all its host memory back when it returns, so the second run of a process starts
+with what the first left, and at the peak where the final evaluation starts the two
+together outgrow a machine of 30GB and 7GB of swap: the kernel kills the run, and the
+whole job with it. A process that ends gives everything back, whatever was holding it. The
+subspace is pulled back in a process of its own for the same reason: it opens a baseline's
+6GB checkpoint.
 
 `--debug` proves the wiring in minutes before GPU days are committed to it. It trains the
 first two seeds — every kind of run the sweep has, and the fewest a paired difference can

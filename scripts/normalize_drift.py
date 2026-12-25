@@ -36,7 +36,7 @@ read beside it, and every one is compared across arms exactly as it is: seed-pai
 the interval of `taskalign.analysis.statistics`.
 
 Reads what `probe_drift.py` measured of §8.1's five seeds, or with `retake` of the five
-that retake the reported arms (docs §8), filed under `analyses/retake/`.
+that retake the reported arms (docs §8.7), filed under `analyses/retake/`.
 """
 
 from __future__ import annotations

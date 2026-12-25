@@ -28,10 +28,11 @@ when that cell alone does. The cells do not sum to anything, so a cell that fell
 nothing about another that rose; the map chooses a site, and does not show dependence
 moving from one place to another.
 
-**The second and third steps read one table.** Each aligns somewhere new — a site, or a
-direction — and §8.5 wrote down beforehand what each outcome would mean, as rows of the
-same five conditions on four paired differences. `outcome` names the row, so the two
-steps cannot read the same intervals two ways.
+**The second, third and fourth steps read one table.** Each aligns somewhere new — a site,
+a fixed set of directions, or directions measured again as the run trains — and §8.5 wrote
+down beforehand what each outcome would mean, as rows of the same five conditions on four
+paired differences. `outcome` names the row, so no two steps can read the same intervals
+two ways.
 """
 
 from __future__ import annotations
@@ -45,7 +46,7 @@ import torch
 
 from ..models import SmolVLM
 from .jacobian import vjp_everywhere
-from .statistics import PairedDifference
+from .statistics import PairedDifference, side
 
 __all__ = [
     "BATCH",
@@ -71,10 +72,10 @@ PREFIXES = (8, 16, 32, 48, 64)
 # A trial differentiates against the shortest prefix: enough to prove the wiring.
 TRIAL_PROMPTS = PREFIXES[0]
 
-# The width a choice or a verdict is read at, fixed before the map was measured
-# (docs §8.5, 2026-11-20). §A.4 reports three widths and a rule needs one: the
-# middle one is neither the width at which alignment's effect was largest (8) nor the
-# one at which it was smallest (128). The other two are reported beside it.
+# The width a choice or a verdict is read at, fixed before the map was measured (docs
+# §8.5). §A.4 reports three widths and a rule needs one: the middle one is neither the
+# width at which alignment's effect was largest (8) nor the one at which it was smallest
+# (128). The other two are reported beside it.
 PRIMARY_DIM = 32
 
 
@@ -185,7 +186,7 @@ def choose_positions(
     }
 
 
-# The rows of the table docs §8.5 fixed for its second and third steps, in its order.
+# The rows of the table docs §8.5 reads its second, third and fourth steps by, in its order.
 OUTCOMES = (
     "falls_by_labels",
     "falls_not_by_labels",
@@ -201,22 +202,16 @@ def outcome(
     """Which row of the table the four differences fall in.
 
     Each argument holds `proposal_minus_baseline` and `proposal_minus_ablation`; the
-    relative sensitivity's are read at `PRIMARY_DIM`. "Falls" and "rises" mean the
-    interval excludes zero on that side.
+    relative sensitivity's are read at `PRIMARY_DIM`. Only an interval that excludes zero
+    counts as a fall or a rise (`statistics.side`).
     """
-    def falls(d: PairedDifference) -> bool:
-        return d["excludes_zero"] and d["mean"] < 0
-
-    def rises(d: PairedDifference) -> bool:
-        return d["excludes_zero"] and d["mean"] > 0
-
-    if falls(sensitivity["proposal_minus_baseline"]):
-        by_labels = falls(sensitivity["proposal_minus_ablation"])
+    if side(sensitivity["proposal_minus_baseline"]) == "below":
+        by_labels = side(sensitivity["proposal_minus_ablation"]) == "below"
         return "falls_by_labels" if by_labels else "falls_not_by_labels"
-    if all(rises(accuracy[name]) for name in ("proposal_minus_baseline",
-                                              "proposal_minus_ablation")):
+    if all(side(accuracy[name]) == "above" for name in ("proposal_minus_baseline",
+                                                        "proposal_minus_ablation")):
         return "kept_accuracy_up"
-    if falls(accuracy["proposal_minus_baseline"]):
+    if side(accuracy["proposal_minus_baseline"]) == "below":
         return "kept_accuracy_down"
     return "kept_accuracy_undecided"
 

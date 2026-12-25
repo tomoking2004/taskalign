@@ -1,4 +1,4 @@
-"""Measure every dataset-level number docs states. No GPU, no trained model.
+"""Measure the dataset-level numbers `docs/` states. No GPU, no trained model.
 
 These are the claims a reader can check before any model is involved: how the task
 signatures are distributed, how many questions cannot be paired, whether the three
@@ -37,11 +37,12 @@ SPLITS   = {
     "val":     cfg.gqa.val_questions,
     "testdev": cfg.gqa.testdev_questions,
 }
-# The split every reported number is measured on. Named once because two measurements
-# below are pinned to it, and they must stay pinned to the same one.
+# The split the runs are reported on. Named once, because every measurement below that is
+# pinned to it must stay pinned to the same one.
 REPORTED = "testdev"
 # Signature statistics are reported for the split that is trained on and the split that
-# is reported on; `val` only ever selects, and no number in the document comes from it.
+# is reported on. The document quotes none for `val`, which is read below for its entailed
+# pairs and its answers alone.
 PROFILED = ("train", REPORTED)
 OUT_PATH = analysis_path(__file__)
 
@@ -152,8 +153,7 @@ def entailment_agreement(questions_path: Path) -> dict[str, Any]:
     walking every question's `entailed` list visits such a relation twice; counting the
     visits rather than the pairs double-weights whichever relations happen to be listed
     symmetrically, and moves the rate by several points. `unordered` is the honest pair
-    count. `ordered` is kept beside it so that the two can never be confused for each
-    other again by whoever reads the number next.
+    count; `ordered` is kept beside it so that neither is taken for the other.
     """
     entries: dict[str, dict[str, Any]] = load_json(questions_path)
     signature = {

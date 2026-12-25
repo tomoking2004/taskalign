@@ -1,9 +1,9 @@
 """One training run, and the settings that decide it.
 
-Two scripts train: one runs every arm at each seed of a batch of the experiment the
-study reports, and one sweeps a setting the study fixed. They must build the run the same
-way or their numbers cannot be put on the same axis, so the building is here and neither
-script has its own copy.
+Two scripts train: `train.py` runs every arm at each seed of a batch of the experiment the
+study reports, and `sweep.py` varies a setting that experiment fixed, or trains its arms
+again. They must build the run the same way or their numbers cannot be put on the same
+axis, so the building is here and neither script has its own copy.
 
 `Settings` carries every choice a run is decided by beyond which arm and seed it is. Its
 defaults are the reported experiment's values, so a sweep states only what it changes and
@@ -46,16 +46,16 @@ class Settings:
     # prompt token, where the reported experiment aligns.
     positions: tuple[int, ...] = (-1,)
     align_weight: float = 0.1
-    # The width of the fixed subspace the alignment is confined to (docs §8.5,
-    # third step). `None` aligns the whole vector, as the reported experiment does; a
-    # width asks `run_training` for a basis of that width.
+    # The width of the fixed subspace the alignment is confined to (docs §8.5, third step).
+    # `None` aligns the whole vector, as the reported experiment does; a width asks
+    # `run_training` for a basis of that width.
     align_subspace: int | None = None
     # The width of a subspace measured again while the run trains, from its own weights
     # (§8.5, fourth step): the aligned arms align inside it, and the baseline records it.
     # `None` measures nothing; a width asks `run_training` for a tracker of that width.
     track_subspace: int | None = None
     # How many training steps apart it is measured, the first at step 1. 500 is §8.5's:
-    # 59 measurements in the epoch of 29,441 steps, adding about four minutes to a run.
+    # 59 measurements in the epoch of 29,441 steps, adding eight to ten minutes to a run.
     track_every: int = 500
     # The share of the language model's attention heads and MLP neurons kept in every block
     # (§8.6). `None` trains the whole model; a share asks `run_training` for the masks.
@@ -164,8 +164,8 @@ def run_training(
         # Dropping them is what leaves a copy small enough to keep for every run at once.
         run_snapshot_dir=cfg.snapshots_root / run_id,
         # The dashboard's keepalive thread writes its data through a temporary that is gone
-        # a moment later (train4all's `Dashboard._atomic_write`). A mirror that listed it and
-        # then went to copy it stopped the run on 2026-12-23.
+        # a moment later (train4all's `Dashboard._atomic_write`). A mirror that lists it and
+        # then goes to copy it stops the run.
         run_snapshot_exclude=["checkpoints", f"{dashboard.data_filename}.{os.getpid()}.tmp"],
         record_step_metrics=True,
         pbar_metric_names=["accuracy", "loss"],

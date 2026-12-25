@@ -93,40 +93,38 @@ class Tracker(NamedTuple):
 class Trainer(BaseTrainer):
     """Trains a VLM on GQA, optionally aligning same-task internal representations.
 
-    ``arm`` selects one of the study's three conditions, and is the *only* knob that
+    `arm` selects one of the study's three conditions, and is the *only* knob that
     separates them — data, grouping and schedule are held identical, so any difference
     in results traces to the alignment term alone:
 
-    ``"baseline"``
+    `"baseline"`
         Alignment off. The language-modelling loss alone.
-    ``"proposal"``
+    `"proposal"`
         Supervised-contrastive alignment over operator-sequence task signatures, so
         same-program samples attract. Our method.
-    ``"ablation"``
-        The same loss at the same ``align_weight``, over the same class and
+    `"ablation"`
+        The same loss at the same `align_weight`, over the same class and
         positive-pair counts, but with the pairing decorrelated from the program —
         separating our signal from a generic contrastive-regularisation effect.
 
-    ``align_weight`` is the magnitude of that auxiliary term; ``"baseline"`` pins it to
-    zero whatever is passed, so the three arms differ by ``arm`` and nothing else.
-    ``align_subspace`` confines the term to a fixed subspace of the representation (see
+    `align_weight` is the magnitude of that auxiliary term; `"baseline"` pins it to
+    zero whatever is passed, so the three arms differ by `arm` and nothing else.
+    `align_subspace` confines the term to a fixed subspace of the representation (see
     `_project`); left out, it reads the whole vector, as the reported experiment does.
-    ``track_subspace`` measures the subspace again from the run's own weights instead,
-    every ``track_every`` training steps (see `_track`): the aligned arms align inside the
-    latest, and the baseline records them. ``pruning`` says which components were kept in
+    `track_subspace` measures the subspace again from the run's own weights instead,
+    every `track_every` training steps (see `_track`): the aligned arms align inside the
+    latest, and the baseline records them. `pruning` says which components were kept in
     the model handed over, for the run's report.
 
-    Every measured metric comes from :class:`~taskalign.training.Evaluator`. What this class
-    adds are the terms of the objective it assembled — ``lm_loss``, ``align_loss`` and
-    the learned ``temperature`` — which no other object is in a position to report;
-    nothing about the model is measured here, save the tracked subspace, and that by the
-    tracker handed in.
+    Every measured metric comes from `Evaluator`. What this class adds are the terms of the
+    objective it assembled — `lm_loss`, `align_loss` and the learned `temperature` — which
+    no other object is in a position to report; nothing about the model is measured here,
+    save the tracked subspace, and that by the tracker handed in.
 
     The trainer holds no schedule: every pass a run makes — training, the held-in
-    overfitting check, validation, and the final evaluation — is a
-    :class:`~train4all.Phase` handed to ``train()`` or ``test()`` by the caller (see
-    :func:`~taskalign.training.run_training`). The final report is written for whichever
-    pass ``test()`` ran, under whatever name the caller gave it.
+    overfitting check, validation, and the final evaluation — is a `train4all.Phase` handed
+    to `train()` or `test()` by the caller (see `run_training`). The final report is
+    written for whichever pass `test()` ran, under whatever name the caller gave it.
     """
 
     def __init__(
@@ -248,7 +246,7 @@ class Trainer(BaseTrainer):
         # language model when it may be an identical one. Both terms are cached separately
         # for `compute_metrics`, which reports `lm_loss` — the only one of them that is the
         # same quantity in all three arms, and therefore the only one they may be compared
-        # on. The returned objective is unchanged: it is what the optimizer must see.
+        # on. What is returned is the whole objective, which the optimizer must see.
         self.set_cache("lm_loss", loss.detach())
         if not self.align_weight:
             return loss

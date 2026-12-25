@@ -2,10 +2,9 @@
 
 The research document fixes three decisions: an arm is summarised by the mean over the
 seeds with an unbiased standard deviation beside it, arms are compared as differences
-*within* a seed, and an interval is Student's t on those differences — three of them for
-the main results, five for the robustness measurement. They live
-here rather than in each script because two scripts that formed an interval differently
-would put two meanings behind one bracket in the same document.
+*within* a seed, and an interval is Student's t on those differences, one per seed. They
+live here rather than in each script because two scripts that formed an interval
+differently would put two meanings behind one bracket in the same document.
 """
 
 from __future__ import annotations
@@ -32,7 +31,7 @@ CONFIDENCE = 0.95
 class Summary(TypedDict):
     """One arm's value across the seeds.
 
-    ``range`` is carried beside ``sd`` because the document quotes both: the spread of
+    `range` is carried beside `sd` because the document quotes both: the spread of
     the unchanged arm is the yardstick a between-arm difference is held against, and it
     is read once as a standard deviation and once as the width actually observed.
     """
@@ -46,7 +45,7 @@ class Summary(TypedDict):
 class PairedDifference(TypedDict):
     """One arm minus another, paired seed by seed.
 
-    ``excludes_zero`` is stored rather than left to each reader: whether an interval
+    `excludes_zero` is stored rather than left to each reader: whether an interval
     clears zero is the claim a document makes out of it, and recomputing that from a
     rounded bracket is how a claim drifts from its number.
     """
@@ -62,15 +61,15 @@ class PairedDifference(TypedDict):
 def t_critical(df: int, confidence: float = CONFIDENCE) -> float:
     """The two-sided critical value of Student's t.
 
-    The point ``t`` with ``P(T ≤ t) = 1 − (1 − confidence) / 2`` for ``df`` degrees of
-    freedom — 4.303 for the three seeds of the reported experiment (``df = 2``), 2.776 for
+    The point `t` with `P(T ≤ t) = 1 − (1 − confidence) / 2` for `df` degrees of
+    freedom — 4.303 for the three seeds of the reported experiment (`df = 2`), 2.776 for
     five. Computed rather than read off a table so that the interval in the document has a
     derivation instead of a citation, and without a statistics dependency the project
-    does not otherwise carry: for ``t ≥ 0`` the distribution function is
-    ``F(t) = 1 − ½ I_x(df/2, ½)`` with ``x = df / (df + t²)``, where ``I`` is the
-    regularised incomplete beta function, and ``F`` is inverted by bisection to machine
-    precision. Two degrees of freedom have a closed form, ``t = a√(2 / (1 − a²))`` with
-    ``a = 2q − 1``, which is used as it stands: the reported analyses were computed with
+    does not otherwise carry: for `t ≥ 0` the distribution function is
+    `F(t) = 1 − ½ I_x(df/2, ½)` with `x = df / (df + t²)`, where `I` is the
+    regularised incomplete beta function, and `F` is inverted by bisection to machine
+    precision. Two degrees of freedom have a closed form, `t = a√(2 / (1 − a²))` with
+    `a = 2q − 1`, which is used as it stands: the reported analyses were computed with
     it, and they reproduce to the last digit only if it is.
     """
     if df < 1:
@@ -92,15 +91,15 @@ def t_critical(df: int, confidence: float = CONFIDENCE) -> float:
 
 
 def _t_cdf(t: float, df: int) -> float:
-    """Student's t distribution function at ``t ≥ 0``."""
+    """Student's t distribution function at `t ≥ 0`."""
     return 1 - 0.5 * _incomplete_beta(df / (df + t * t), df / 2, 0.5)
 
 
 def _incomplete_beta(x: float, a: float, b: float) -> float:
-    """The regularised incomplete beta function ``I_x(a, b)``, by its continued fraction.
+    """The regularised incomplete beta function `I_x(a, b)`, by its continued fraction.
 
-    The fraction converges fast for ``x < (a + 1) / (a + b + 2)``; above that point the
-    symmetry ``I_x(a, b) = 1 − I_{1−x}(b, a)`` brings the argument back below it.
+    The fraction converges fast for `x < (a + 1) / (a + b + 2)`; above that point the
+    symmetry `I_x(a, b) = 1 − I_{1−x}(b, a)` brings the argument back below it.
     """
     if x <= 0:
         return 0.0
@@ -146,7 +145,7 @@ def summarize(by_seed: dict[int, float]) -> Summary:
 def paired_difference(
     left: dict[int, float], right: dict[int, float], confidence: float = CONFIDENCE
 ) -> PairedDifference:
-    """``left − right``, differenced within each seed before anything is averaged.
+    """`left − right`, differenced within each seed before anything is averaged.
 
     The seeds are the unit of pairing, so the two groups must have been run at the same
     ones; differencing across mismatched seeds would compare initialisations rather than

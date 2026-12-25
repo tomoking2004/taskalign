@@ -1,15 +1,16 @@
 """Every number a run reports.
 
 Answers are decoded here, scored here, and representations compared here; the
-official GQA evaluator is run here. Nothing else in a run measures the model — the
-trainer adds only its own objective's terms (`lm_loss`, `align_loss` and the learned
-`temperature`), which it forms and so alone can report. `Evaluator` is the single door
-in: `measure` returns all of a batch's measurements, `report` all of an accumulated
-epoch's.
+official GQA evaluator is run here. The trainer adds only its own objective's terms
+(`lm_loss`, `align_loss` and the learned `temperature`), which it forms and so alone can
+report. `Evaluator` is the single door in: `measure` returns all of a batch's
+measurements, `report` all of an accumulated epoch's.
 
-What `taskalign.analysis` measures afterwards is not an exception to that. It asks its
-questions of what a run left behind — the saved representations, the predictions, the
-weights — never of a model as it trains, and it needs no training loop to do so.
+One thing else measures the model while a run trains: the tracker a run may be handed
+(`Tracker`), whose subspaces the trainer files beside these numbers. The rest of what
+`taskalign.analysis` measures needs no training loop: it is asked of what a run left
+behind — the saved representations, the predictions, the weights — or of the pretrained
+model.
 """
 
 from __future__ import annotations
@@ -127,9 +128,9 @@ def layer_names(
 
     `layers` and `positions` are the model's own lists, in the order it stacked them;
     without `layers` the slices are named by their place in the stack, which reads the
-    same but cannot be trusted to be the block number. A site at the last prompt token
-    is named by its layer alone, which is what every run before the position became a
-    setting was named; any other position is spelled out, `L16@-3`.
+    same but cannot be trusted to be the block number. A site at the last prompt token,
+    where the reported runs align, is named by its layer alone; any other position is
+    spelled out, `L16@-3`.
     """
     depth = representations.size(1)
     if layers is None:
@@ -150,10 +151,9 @@ def layer_names(
 def flatten_layers(by_layer: dict[str, dict[str, float]]) -> dict[str, float]:
     """Per-layer metric dicts as the one flat dict a training step reports.
 
-    Each metric appears per layer as ``separation_d/L16``, and bare as the mean over the
+    Each metric appears per layer as `separation_d/L16`, and bare as the mean over the
     layers that defined it — one number to watch when several layers are constrained.
-    A single layer gets the bare names alone: exactly what runs reported back when only
-    one layer *could* be constrained, so those runs stay comparable.
+    A single layer gets the bare names alone, the names the reported runs' records use.
 
     Undefined values are dropped, not averaged: a batch holding no same-signature pair
     (or no different-signature pair) leaves a layer's metrics NaN, and one such layer
@@ -228,17 +228,17 @@ def evaluate_gqa(
 
     The evaluator is a script; it runs as a subprocess with its output captured, so
     this prints nothing and only returns a dict keyed by lowercase metric name.
-    Percentage metrics are in [0, 100]; ``distribution`` is a chi-square value (lower
-    is better). The dict also carries ``scored``/``skipped``: how many questions were
+    Percentage metrics are in [0, 100]; `distribution` is a chi-square value (lower
+    is better). The dict also carries `scored`/`skipped`: how many questions were
     evaluated versus dropped for lacking a prediction.
 
     The evaluator additionally breaks accuracy down by question structure, semantics,
-    reasoning-step count and word count; those land under ``accuracy_per`` as
-    ``{group: {bucket: accuracy}}``. Accuracy against the number of reasoning steps
+    reasoning-step count and word count; those land under `accuracy_per` as
+    `{group: {bucket: accuracy}}`. Accuracy against the number of reasoning steps
     is the compositional axis — the breakdown a procedural-alignment claim lives or
     dies on.
 
-    ``choices_path`` adds ``validity``/``plausibility``, the only two scores that need
+    `choices_path` adds `validity`/`plausibility`, the only two scores that need
     the answer-option lists; GQA ships those for train/val alone, so on testdev it is
     simply omitted and the remaining scores are unaffected.
     """
@@ -282,13 +282,13 @@ def _parse_scores(output: str) -> dict[str, float]:
 
 
 def _parse_subset(output: str) -> dict[str, float]:
-    """The ``Evaluating N of M questions (K skipped ...)`` line the script prints, so
+    """The `Evaluating N of M questions (K skipped ...)` line the script prints, so
     the subset a run was actually scored on is visible in the result.
 
     The script is this package's own copy at a fixed path and prints that line
     unconditionally, so it cannot merely be missing: its absence means the copy has
     been edited out of contract. Said out loud here rather than left to surface as a
-    pair of keys quietly gone from every ``eval.json``.
+    pair of keys quietly gone from every `eval.json`.
     """
     for line in output.splitlines():
         if m := _SUBSET_LINE.match(line):
@@ -300,9 +300,9 @@ def _parse_subset(output: str) -> dict[str, float]:
 
 def _parse_groups(output: str) -> dict[str, dict[str, float]]:
     """The per-type accuracy tables the script prints after the scores: an
-    ``Accuracy / <group>:`` heading followed by indented ``<bucket>: <pct>%
-    (<n> questions)`` rows. Buckets carrying no questions never appear, so an empty
-    group simply comes back empty.
+    `Accuracy / <group>:` heading followed by indented
+    `<bucket>: <pct>% (<n> questions)` rows. Buckets carrying no questions never appear,
+    so an empty group simply comes back empty.
     """
     groups: dict[str, dict[str, float]] = {}
     current: dict[str, float] | None = None
@@ -408,8 +408,8 @@ class Evaluator:
             )
 
         representations, signatures = self._subsample()
-        # One layer reports flat, as it always has; several nest under their layer name
-        # rather than averaging, because here there is room to read them apart.
+        # One layer reports flat, the form the analyses read; several nest under their
+        # layer name rather than averaging, because here there is room to read them apart.
         by_layer = self._by_layer(
             representations,
             lambda hidden: representation_stability(hidden, signatures),
@@ -489,7 +489,7 @@ class Evaluator:
 
     def _subsample(self) -> tuple[torch.Tensor, list[str]]:
         """A seeded subsample of the accumulated representations, capped at
-        ``max_stability_samples``.
+        `max_stability_samples`.
         """
         representations = torch.cat(self._representations)
         signatures = self._signatures

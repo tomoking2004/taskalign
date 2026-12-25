@@ -50,9 +50,9 @@ __all__ = [
 # sample, and the verdict is a difference taken against it, so a single basis reports a
 # number whose uncertainty it cannot show — on these runs the narrowest width's control
 # carries a standard error that a lone draw would have hidden entirely. Five is enough to
-# put that error on the page without tripling the fits again, and every draw is kept
-# (`in_random_draws`, `outside_random_draws`) so the spread is recomputable from the
-# saved analysis rather than taken on trust.
+# put that error on the page, and every draw is kept (`in_random_draws`,
+# `outside_random_draws`) so the spread is recomputable from the saved analysis rather
+# than taken on trust.
 CONTROL_DRAWS = 5
 
 # The four readings, in the order they are reported. Each subspace is read from both
@@ -181,8 +181,8 @@ def seed_deltas(
 
     Their mean is `delta`, which is all the mean can say. What it cannot say is whether the
     runs agree about the sign — and a Δ whose seeds disagree is a Δ the experiment has
-    not established the direction of. How many of five seeds have to agree is the
-    document's to decide (docs §8, the opening); this only lists them.
+    not established the direction of. How many of five seeds have to agree is undecided
+    (`.ledger/experiments.md`); this only lists them.
     """
     def place(arm: str, seed: int, kind: str) -> float:
         return runs[arm][str(seed)]["by_dim"][str(m)][f"{side}_{kind}_span"]

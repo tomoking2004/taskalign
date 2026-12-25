@@ -1,6 +1,6 @@
 """The linear probe the analyses read representations with, and the control it is held to.
 
-A probe asks what a representation carries in a form a linear map can take out. Three
+A probe asks what a representation carries in a form a linear map can take out. Four
 decisions make its numbers comparable across the arms, and each is here rather than in
 the scripts so that no two probes can make them differently.
 
@@ -83,10 +83,8 @@ _LR           = 0.05
 _WEIGHT_DECAY = 1e-4
 _RIDGE_ALPHA  = 1.0    # penalty for the format→representation fit that is then subtracted
 
-# What "format" is taken to be here. Source identity and option count — two of the three
-# features Sahoo et al. regress out — cannot vary in this study: every question comes from
-# one corpus and none is multiple choice. What remains is length, on both sides of the
-# exchange, plus whether the answer is a yes/no at all.
+# What "format" is taken to be here: length, on both sides of the exchange, plus whether
+# the answer is a yes/no at all.
 FORMAT_FEATURES = ("question_words", "answer_characters", "answer_is_yes_no")
 
 

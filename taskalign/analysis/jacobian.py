@@ -191,7 +191,7 @@ def orthonormal(pulled: torch.Tensor) -> torch.Tensor:
 
 
 def _report_answer_rows() -> torch.Tensor:
-    """The output-layer rows of the report set's answers (722): §A.4's, and §8.5's."""
+    """The output-layer rows of the report set's 722 answers: §A.4's, and §8.5's."""
     testdev = load_json(cfg.gqa.testdev_questions)
     return answer_token_rows({entry["answer"] for entry in testdev.values()}, MODEL)
 

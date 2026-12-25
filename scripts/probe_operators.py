@@ -23,7 +23,7 @@ The same wording control as the signature probe applies, since GQA's questions a
 generated from the programs.
 
 Reads the reported runs, or with `retake` the runs that retake them at five seeds
-(docs §8), and files the latter under `analyses/retake/`.
+(docs §8.7), and files the latter under `analyses/retake/`.
 """
 
 from __future__ import annotations

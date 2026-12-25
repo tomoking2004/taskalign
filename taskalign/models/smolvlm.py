@@ -219,7 +219,7 @@ class SmolVLM(nn.Module):
     from the prompt's end: -1 is the last prompt token, the one the reported experiment
     aligns, and -2 the token before it. Which layers and which positions to align is the
     study's central lever, so the model owns it: everything downstream — the alignment
-    loss and the stability metrics alike — is defined over the ``(B, L, H)`` stack this
+    loss and the stability metrics alike — is defined over the `(B, L, H)` stack this
     returns, and none of them gets to choose it. The stack has one slice per site — each
     layer at each position, layer-major — and is there even for a single site, so nothing
     downstream has to branch on how many were asked for. Leave `layers` unset and no
@@ -227,7 +227,7 @@ class SmolVLM(nn.Module):
 
     `prune` holds attention heads and MLP neurons of the language model at zero (docs
     §8.6). The masks are buffers, so a pruned model's state dict says what it is missing;
-    a model that was never pruned has none, and loads the state dicts it always did.
+    a model that was never pruned has none, and loads the state dict of any unpruned run.
     """
 
     _model: PreTrainedModel
@@ -341,8 +341,8 @@ class SmolVLM(nn.Module):
         the input of `o_proj` and of `down_proj` — so what is dropped reaches nothing, and
         its weights get a gradient of exactly zero: the model computes, and trains, as one
         the component was taken out of. A key-value head goes unused once all the query
-        heads that share it are dropped. Nothing is made smaller or faster, which §8.6
-        does not ask for.
+        heads that share it are dropped. Nothing is made smaller or faster: §8.6 does not
+        ask for that.
         """
         if hasattr(self, "head_mask"):
             raise RuntimeError("This model is already pruned.")
@@ -440,9 +440,9 @@ class SmolVLM(nn.Module):
         Applied here rather than left to the caller, so `forward` and `generate`
         are dtype-safe on their own — train4all's `BaseTrainer` already wraps every
         call it makes in its own autocast, and nesting two bf16-on-CUDA contexts is
-        a no-op, so this changes nothing for it. What it fixes is every *other*
-        caller (`scripts/generate.py`, a REPL, a future script) that calls this
-        model directly and has no autocast of its own.
+        a no-op, so this changes nothing for it. It is there for every *other* caller
+        (the analyses, `scripts/generate.py`, a REPL), which calls this model directly
+        and has no autocast of its own.
         """
         return torch.autocast(
             self.device.type, dtype=torch.bfloat16, enabled=torch.cuda.is_available()
@@ -508,9 +508,9 @@ class SmolVLM(nn.Module):
         `representation` cannot serve here. Its layer axis holds one pooled *copy* per
         constrained layer, and those copies are siblings rather than parent and child: the
         last layer's copy is not computed from the sixteenth's, so nothing can be
-        differentiated between them. This hands back the interior instead. It exists for
-        one measurement — pulling the output layer's directions back to the constrained
-        site (docs §A.4).
+        differentiated between them. This hands back the interior instead, for the
+        measurements that pull the output layer's directions back to the constrained site
+        (docs §A.4, §8.5).
 
         The site is returned unpooled because a gradient with respect to one row cannot be
         asked for from that row alone: the differentiation target has to be the tensor
@@ -596,9 +596,9 @@ class SmolVLM(nn.Module):
 def _as_layers(layers: int | Sequence[int] | None) -> tuple[int, ...] | None:
     """One layer, or several, as the tuple the rest of the class reads.
 
-    A bare `int` is still the ordinary case and stays spellable as one. The order given
-    is kept: it is the order of the representation's layer axis, and so the order every
-    per-layer metric and the saved tensor are labelled in.
+    A bare `int` is the ordinary case. The order given is kept: it is the order of the
+    representation's layer axis, and so the order every per-layer metric and the saved
+    tensor are labelled in.
     """
     if layers is None:
         return None

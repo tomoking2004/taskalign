@@ -2,28 +2,26 @@
 
 The deck runs in one order: what was done since the last report, the questions taken at
 the conference, what the language model is given and which positions the experiments
-name, why the alignment may go unused, and the five experiments of docs §8 with
+name, why the alignment may go unused, and the five experiments planned by that day with
 where each stands. Then every experiment with a result on file gets its result slides,
 each opening on why it is looked at and saying how it was measured, and the experiments
 without one share a single "今後" slide that gives their methods alone, so no slide
 promises a result that is not there; a closing slide gathers the readings. The same
-command writes the deck before anything has run and after: the job that runs the
-experiments (`scripts/run_plan.sh`) calls it after every stage, and pulling its commits
-is what updates the deck.
+command writes the deck before anything has run and after. No job calls it: the deck is
+the record of that day's report. A deck built outside git may borrow its parts by
+importing this file, so its names stay as they are.
 
 What a result slide says is not composed here. Where the research document fixed an
 outcome's meaning before the runs existed, the analyses name the outcome they fell in and
 this prints the sentence that outcome was given (presentations/principles.md §1). Where
 the document only describes what was measured (the map, the differences at the six
 positions, the layer runs), the sentence is chosen by the same test the document states,
-and a description the numbers no longer bear stops the build rather than being printed.
-The document still has to be brought up to the same results by hand — a slide written
-here is ahead of it until then.
+and a description the numbers do not bear stops the build rather than being printed.
 
 The package is written at the level of its parts, from the parts of an earlier report
 (principles.md §5): the lab's template, 游明朝, 24pt body lines, and the template's table
 style. Colour comes from the poster's greens alone — the tables' fill, the map, and the
-bold deep green of the one conclusion a slide draws (principles.md §4). Standard library
+bold deep green of the one conclusion a slide draws (principles.md §5). Standard library
 only, so it runs on the machine that trained the runs and on the one that opens the deck
 alike.
 
@@ -57,7 +55,7 @@ EMU = 914400
 FONT = "游明朝"
 MATH = "Cambria Math"
 INK, WHITE = "000000", "FFFFFF"
-# 色はポスターの緑の濃淡だけで組む（principles.md §4）．PALE は表の地，MID はマップの中間と表の見出しの地，
+# 色はポスターの緑の濃淡だけで組む（principles.md §5）．PALE は表の地，MID はマップの中間と表の見出しの地，
 # DEEP はマップの最も濃い色．結論の字（ACCENT）はポスターの基調の緑で，DEEP では暗くて目立たない．
 PALE, MID, DEEP = "E2EFDA", "8FBF78", "2E6B34"
 ACCENT = "4A8C45"
@@ -250,7 +248,7 @@ class Slide:
 
     def table(self, cols: list[float], rows: list[list[str | list[str] | None]], *,
               center: tuple[int, ...] = (), bold: tuple[tuple[int, int], ...] = ()) -> None:
-        """雛形の表の様式で，地をポスターの緑で塗る：見出しの行は MID，ほかの行は PALE（principles.md §4）．
+        """雛形の表の様式で，地をポスターの緑で塗る：見出しの行は MID，ほかの行は PALE（principles.md §5）．
 
         セルは文字か，文字の並びか，None．並びは一つずつ「・」の箇条にする——一つのセルに項目を改行で並べると，
         文の折り返しと見分けられない（principles.md §3）．文字の中の改行（\\n）は，同じ文の続きの行にする．
@@ -405,7 +403,7 @@ def cover() -> str:
     )
 
 
-# 研究文書 §8 の順の5つの手順と，行ったときに「今回したこと」で言う文
+# この報告で計画した5つの手順（研究文書 §8.4・§8.5）と，行ったときに「今回したこと」で言う文
 STEPS = (
     "① 答えが依存する層と位置を測る",
     "② 整合の強さ λ を変える",
@@ -426,7 +424,7 @@ def s_done(done: tuple[bool, ...]) -> Slide:
     """前回からの差分（principles.md §2）．したことだけを言い，途中まで学習した本数は言わない．
 
     学会の質問から立てたのは①②④⑤の4つで，③は，学会で示した結果が第16層の外でも成り立つかを
-    確かめるために本人が足した（研究文書 §8 の冒頭）．
+    確かめるために加えたものである（研究文書 §8.4）．
     """
     s = Slide("今回したこと")
     lines = [("学会で受けた質問をもとに，4つの実験を計画した", BODY, INK, 1)]
@@ -467,7 +465,7 @@ def s_questions() -> Slide:
 def s_input() -> Slide:
     """プロンプトの並び（研究文書 §8.5 第1歩）と，以降のスライドが名指す位置．
 
-    書式の文字列は，SmolVLM-500M-Instruct のプロセッサで組んだトークンの列と一字ずつ合わせてある（2026-11-27）．
+    書式の文字列は，SmolVLM-500M-Instruct のプロセッサで組んだトークンの列と一字ずつ合わせてある．
     """
     s = Slide("言語モデル部への入力")
     s.text([("causal attention のもとで，各位置が何を読むかを示す", BODY, INK)])
@@ -626,7 +624,7 @@ def place(offset: int) -> str:
 
 
 def chosen(choice: dict) -> str:
-    """③で整合を掛ける場所を，図の名で言う．"""
+    """④で整合を掛けた場所を，図の名で言う．"""
     if len(choice["positions"]) > 1:
         return f"第{choice['layer']}層の6位置すべて"
     return f"第{choice['layer']}層の「{place(choice['positions'][0])}」"
@@ -866,7 +864,7 @@ AIMS = {2: "結果が層によらないか", 3: "使われるようになるか"
 def s_future(done: tuple[bool, ...], choice: dict | None) -> Slide:
     """結果の無い手順を一枚に集め，方法だけを言う（principles.md §2：まだ結果の無い実験は「今後」と添えて方法だけ）．
 
-    冒頭の行は，各手順が整合の何を変えるか（③は層，④は位置，⑤は方向）．
+    冒頭の行は，各手順のねらい（AIMS）．
     """
     if choice is None:
         site = "第16層の6位置のうち，baseline の最大の位置に掛ける"
@@ -875,10 +873,10 @@ def s_future(done: tuple[bool, ...], choice: dict | None) -> Slide:
     else:
         site = f"baseline の最大だった{place(choice['largest'])}に掛ける"
     plans = {
-        2: ("層", ["baseline と，第8・16・24層に掛けた proposal を学習",
-                        "正解率・読み取り精度・相対感度と，加工による 𝒉 の動きの比を比べる"]),
-        3: ("位置", [site, "proposal と ablation を乱数種3つずつ学習し，baseline と比べる"]),
-        4: ("方向", ["答えを動かす方向へ射影した表現で，整合損失を計算する"]),
+        2: ["baseline と，第8・16・24層に掛けた proposal を学習",
+            "正解率・読み取り精度・相対感度と，加工による 𝒉 の動きの比を比べる"],
+        3: [site, "proposal と ablation を乱数種3つずつ学習し，baseline と比べる"],
+        4: ["答えを動かす方向へ射影した表現で，整合損失を計算する"],
     }
     left = [k for k in plans if not done[k]]
     marks = [STEPS[k][0] for k in left]
@@ -894,7 +892,7 @@ def s_future(done: tuple[bool, ...], choice: dict | None) -> Slide:
     lines = []
     for k in left:
         lines.append((STEPS[k], BODY, INK))
-        lines += [(t, SUB, INK, 2) for t in plans[k][1]]
+        lines += [(t, SUB, INK, 2) for t in plans[k]]
     s.text(lines)
     return s
 
@@ -945,7 +943,8 @@ def s_summary(mapped: dict | None, curve: dict | None, dim: str, relocation: dic
     手順ごとに名を親の行に置き，読みをその下の箇条に並べる．乱数種1つの但し書きは，②では親の行に一度だけ，
     ①の層の試走では「試走」の語で言う（principles.md §3 の但し書きの項）．
     dim は相対感度を読む幅で，②の結果のスライドと同じものを受け取る．
-    次の一手は，研究文書 §8 の順で最初の未着手の手順．⑤は④が表の1行目に当たったときにだけ行う（§8.5 第3歩）．
+    次の一手は，STEPS の順で最初の未着手の手順．この報告の計画では，⑤は④が表の1行目に当たったときにだけ行う
+    （研究文書 §8.5 第3歩の設計は，④の結果を条件にしない）．
     """
     s = Slide("まとめと次の一手")
     lines = []

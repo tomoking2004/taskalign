@@ -1,4 +1,4 @@
-"""Every run-level number the document states, out of the runs' own files. No GPU.
+"""Every run-level number of the reported experiment, out of the runs' own files. No GPU.
 
 The probes ask new questions of the saved representations. This asks none: it reads what
 the runs already recorded and does the arithmetic the document does — the mean over
@@ -17,7 +17,7 @@ supply them:
   is a fact about the run rather than a division of the dataset size.
 
 Reads the nine reported runs, or with `retake` the fifteen that retake them at five seeds
-(docs §8), and files the latter under `analyses/retake/`.
+(docs §8.7), and files the latter under `analyses/retake/`.
 """
 
 from __future__ import annotations

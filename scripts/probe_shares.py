@@ -6,9 +6,9 @@ the accuracy, and how hard the answer leans on layer 16's last prompt token — 
 sensitivity, measured as `probe_pruning.py` measures it. The second is §8.6's check that
 pruning took redundancy away: a model with fewer spare parts should lean on the site more.
 
-These are the grounds of `PRUNED_SHARE`, the share the arms are trained at. It was fixed
-from them by judgement (2026-12-23), after the rule fixed beforehand — the smallest share
-whose accuracy holds — had chosen none; so this files what was seen and chooses nothing.
+These are the grounds of `PRUNED_SHARE`, the share the arms are trained at. The rule fixed
+beforehand — the smallest share whose accuracy holds — chooses none of them, and §8.6 says
+why it takes the one it does; so this files what was seen and chooses nothing.
 """
 
 from __future__ import annotations

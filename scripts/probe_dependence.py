@@ -32,11 +32,14 @@ same prompt set, so a reader can see whether they had settled — the sensitivit
 running mean, and the second stage's own subspace by the cosine between the prefix's mean
 direction and the full one.
 
-The measurement itself (`sensitivities`) lives in `taskalign.analysis.jacobian`, because
-§8.5's third step reads its own runs by it.
+The widths, the prompts and their batching are the first two stages' own
+(`taskalign.analysis.dependence`), so dependence is read on the same axis as where the
+structure sits, and from the linearisation the second stage used. The measurement itself
+(`sensitivities`) lives in `taskalign.analysis.jacobian`, because §8.5's third and fourth
+steps and §8.6 read their runs by it too.
 
 Reads the reported runs, or with `retake` the runs that retake them at five seeds
-(docs §8), and files the latter under `analyses/retake/`.
+(docs §8.7), and files the latter under `analyses/retake/`.
 """
 
 from __future__ import annotations
@@ -50,8 +53,12 @@ from train4all.utils import empty_cuda_cache
 
 from taskalign.analysis import (
     ARMS,
+    BATCH,
     CHECKPOINT_NAME,
+    DIMS,
     MODEL,
+    PREFIXES,
+    PROMPTS,
     analysis_path,
     answer_token_rows,
     chosen_runs,
@@ -68,18 +75,6 @@ from taskalign.analysis import (
 from taskalign.config import cfg
 from taskalign.models import build_smolvlm
 from taskalign.utils import load_json, save_json
-
-# The widths the first two stages swept, so dependence is read on the same axis as where
-# the structure sits.
-DIMS = (8, 32, 128)
-
-# The prompts and batching the second stage used, so the two measurements describe the
-# same linearisation.
-PROMPTS = 64
-BATCH   = 8
-
-# Prefixes the running values are reported at, to show whether PROMPTS was enough.
-PREFIXES = (8, 16, 32, 48, 64)
 
 RUNS     = chosen_runs(__doc__)
 SEEDS    = RUNS.seeds

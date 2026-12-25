@@ -102,8 +102,7 @@ FAMILIES = (
     "box_overlay",
 )
 
-# The grey nearest the processor's own padding: it normalises pixels with mean 0.5 and std
-# 0.5 and pads batches with 0, and grey 128 becomes (128/255 - 0.5) / 0.5 = 0.004.
+# The grey nearest the processor's own padding of 0: (128/255 - 0.5) / 0.5 = 0.004.
 BACKGROUND = (128, 128, 128)
 _RESAMPLE  = Image.Resampling.BICUBIC
 

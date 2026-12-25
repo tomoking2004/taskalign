@@ -9,8 +9,8 @@ runs aligned (layer 16, the last prompt token), along each run's own answer dire
 over the first 64 questions of the report set, at the three widths. Four runs at each seed
 are measured in one pass — the baseline that recorded its subspace, the proposal and the
 ablation that tracked their own, and the proposal fixed inside the subspace of a trained
-baseline. The fixed one is the third step's run, which the job does not train again
-(2026-12-14): the step's values are not for the paper.
+baseline. The fixed one is the third step's run, which the job does not train again: the
+step's values are not for the paper.
 
 **Where each subspace ended up is measured beside it.** `J(U_32)` is pulled back from each
 run's trained weights the way the subspaces were pulled back while training

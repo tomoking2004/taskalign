@@ -77,7 +77,8 @@ CONTROLS = ("other_image", "other_item")
 @dataclass(frozen=True)
 class Pass:
     """What one pass over the report set leaves: a vector per question per layer, and
-    the answer the model gave — `None` when the pass did not generate."""
+    the answer the model gave — `None` when the pass did not generate.
+    """
 
     question_ids: list[str]
     image_ids: list[str]
@@ -269,7 +270,8 @@ def family_names(variants: Sequence[Variant], family: str) -> list[str]:
 def _against(drift: torch.Tensor, control: torch.Tensor) -> dict[str, float]:
     """Drift read against one control: as a percentage of the control's mean, with the
     standard deviation of that percentage over the pairs, and as Cohen's d between the
-    two distributions (negative when drift is the smaller)."""
+    two distributions (negative when drift is the smaller).
+    """
     scale = 100 / control.mean().item()
     return {
         "ratio_mean": drift.mean().item() * scale,

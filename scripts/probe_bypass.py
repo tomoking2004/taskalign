@@ -25,17 +25,19 @@ Two properties make the result legible without a second opinion. The full-space 
 alongside the projections, so the numbers can be checked against the ones §5.1 already
 reports — a mismatch means the checkpoint and the saved representations are not from the
 same run. And the width `m` is swept, because a conclusion that survives only at one width
-is a property of that width.
+is a property of that width. The widest, 128, stays well inside the rank of the centred
+answer rows, which is at most the smaller of one less than their number (1,085 rows) and
+the hidden width (960).
 
 This is the first of the three stages in docs §A.4. It answers "is the signature in
 the directions the output layer reads", not "did this arm come to depend on the site less
-than that one" — the latter needs the propagation from the site to the final layer, and is
-only worth its cost if this stage comes back undecided.
+than that one" — the latter needs the propagation from the site to the final layer, which
+the stages after it follow.
 
 Reads the reported runs, or with `retake` the runs that retake them at five seeds
-(docs §8), and files the latter under `analyses/retake/`. What it prints per seed
-is what a reading of the signs needs; how many of five seeds must agree is not decided
-here (§8, the opening).
+(docs §8.7), and files the latter under `analyses/retake/`. What it prints per seed
+is what a reading of the signs needs; how many of five seeds must agree is an open question
+(`.ledger/experiments.md`), and nothing here answers it.
 """
 
 from __future__ import annotations
@@ -48,6 +50,7 @@ import torch.nn.functional as F
 from taskalign.analysis import (
     ARMS,
     CHECKPOINT_NAME,
+    DIMS,
     MIN_COUNT,
     MODEL,
     WHERE,
@@ -77,11 +80,6 @@ from taskalign.analysis import (
 )
 from taskalign.config import cfg
 from taskalign.utils import load_json, save_json
-
-# Widths to sweep. Bounded above by the rank of the centred answer rows, which is at most
-# the smaller of one less than their number (1,085 rows) and the hidden width (960), so
-# 128 stays comfortably inside it.
-DIMS = (8, 32, 128)
 
 RUNS     = chosen_runs(__doc__)
 SEEDS    = RUNS.seeds
@@ -163,7 +161,8 @@ if __name__ == "__main__":
     # random span of the same width. If the alignment's gain is larger inside U than inside
     # a random subspace, the structure it built is where the answer is read; if it is larger
     # outside U than outside a random one, the structure sits where the output does not read.
-    # If neither difference appears, this stage has not decided and §A.4's second stage runs.
+    # If neither difference appears, this stage has not decided, and §A.4's second stage
+    # asks again.
     summary = summarize_places(results, DIMS, ARMS, SEEDS)
     print(f"{'':>10}" + "".join(f"{f'm={m}':>44}" for m in DIMS))
     print(f"{'':>10}" + "".join(
@@ -175,7 +174,7 @@ if __name__ == "__main__":
 
     print("\ngain over baseline (proposal − baseline), against the random span of each width")
     # Δ seed by seed, with its interval: what a reading of the signs or of the interval
-    # needs, filed without choosing between them (docs §8, the opening).
+    # needs, filed without choosing between them (`.ledger/experiments.md`).
     deltas: dict[str, dict[str, Any]] = {}
     for m in DIMS:
         for side in ("in", "outside"):

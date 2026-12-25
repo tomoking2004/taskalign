@@ -10,18 +10,18 @@ batch of their own; it alone reads all five. The two batches are told apart by s
 a seed fixes the initialisation and the batch order, not the day the run happened — so
 every reader below finds a run's batch from its seed unless it is told otherwise.
 
-A third set retakes the first two (docs §8, the opening): the three arms at all five
-seeds, trained by one job in one version of the code and filed under the variant
-`retake`. The analyses behind §4.4, §5 and §A.1–§A.4 and §A.6 read whichever set they
-are told to (`RunSet`), and file what they measure under its name, so a retake never
-writes over the files the presented numbers rest on. The same job trains §8.5's third
-step beside it — the proposal and the ablation aligned inside a fixed answer subspace,
-under the variant `direction` — which is compared with the retake's baseline and proposal.
-§8.5's fourth step is a job of its own: the three arms under the variant `tracked`, each
-measuring its answer subspace again while it trains. The proposal it sets them against,
-aligned inside a fixed subspace, is the third step's, read where that job left it
-(`outside_trial`). §8.6's job, on the pruned model, files its runs under the share of the
-model they keep (`kept_variant`), the whole model's among them.
+A third set retakes the first two (docs §8.7): the three arms at all five seeds, trained
+by one job in one version of the code and filed under the variant `retake`. The analyses
+behind §4.4, §5 and §A.1–§A.4 and §A.6 read whichever set they are told to (`RunSet`), and
+file what they measure under its name, so a retake never writes over the files the
+presented numbers rest on. The same job trains §8.5's third step beside it — the proposal
+and the ablation aligned inside a fixed answer subspace, under the variant `direction` —
+which is compared with the retake's baseline and proposal. §8.5's fourth step is a job of
+its own: the three arms under the variant `tracked`, each measuring its answer subspace
+again while it trains. The proposal it sets them against, aligned inside a fixed subspace,
+is the third step's, read where that job left it (`outside_trial`). §8.6's job, on the
+pruned model, files its runs under the share of the model they keep (`kept_variant`), the
+whole model's among them.
 
 The readers below are the only door onto a run's files. Going through them keeps the
 layout of a snapshot in one place, and lets the check that the runs line up row for row
@@ -107,8 +107,7 @@ __all__ = [
 TIMESTAMP        = "20260829-134859"
 SEEDS            = (42, 43, 44)
 # The two seeds §8.1 adds, and the batch they were trained in. The timestamp is the one
-# `train.py` prints when it starts. Left empty, it means the batch has not been trained,
-# and reading one of these seeds is then refused rather than guessed.
+# `train.py` prints when it starts.
 ADDED_TIMESTAMP  = "20261105-162351"
 ADDED_SEEDS      = (45, 46)
 # The five the robustness measurement reports. The main results keep to `SEEDS`.
@@ -126,16 +125,16 @@ CHECKPOINT_NAME  = "best.pth"
 # proposal: the layer aligned (docs §A.5), the alignment weight (§8.4), or the
 # prompt position aligned (§8.5, second step). The first two run at one seed, to see a
 # curve's shape; the relocation runs both aligned arms at the reported seeds, because its
-# verdict is an interval against the baseline, which no position reaches and so needs no
-# retraining. No timestamp is written here for them — `finished_timestamp` finds it.
+# verdict is an interval. No timestamp is written here for them — `finished_timestamp`
+# finds it.
 LAYER_VARIANTS    = ("layer8", "layer24")
 STRENGTH_VARIANTS = ("lambda0.03", "lambda0.3", "lambda1.0")
 SWEEP_SEEDS       = (42,)
 RELOCATED         = "relocated"
 RELOCATED_ARMS: tuple[Arm, ...] = ("proposal", "ablation")
 
-# The job docs §8 opens with: the retake of the reported arms at five seeds, and
-# §8.5's third step, whose two arms align inside the answer subspace their seed's retake
+# One job trained both of these: the retake of the reported arms at five seeds (docs §8.7),
+# and §8.5's third step, whose two arms align inside the answer subspace their seed's retake
 # baseline pulls back (`taskalign.analysis.jacobian.answer_subspace`).
 RETAKE            = "retake"
 RETAKE_SEEDS      = (42, 43, 44, 45, 46)
@@ -143,16 +142,16 @@ DIRECTION         = "direction"
 DIRECTION_ARMS: tuple[Arm, ...] = ("proposal", "ablation")
 # §8.5's fourth step, at the same seeds: the three arms measuring the answer subspace
 # again while they train — the aligned two aligning inside it, the baseline recording it.
-# The proposal fixed in a subspace it is read against is the third step's, not trained
-# again (2026-12-14): the step's values are not for the paper.
+# The proposal it is read against, fixed in a subspace, is the third step's run rather than
+# one of its own: the step's values are not for the paper.
 TRACKED           = "tracked"
 TRACKED_ARMS: tuple[Arm, ...] = ARMS
 # §8.6: the shares of the language model's components kept, each tried with one baseline at
 # the sweeps' seed (`limit`), and the one the arms are trained at (`compress`). The share was
-# fixed after those baselines were read and before the pruned model was aligned (2026-12-23):
-# of the shares tried, the largest at which the answer leans on the site clearly harder than
-# the whole model's does at any seed. The whole model is trained under a variant of its own
-# rather than read from the retake, which an earlier version of the code trained.
+# fixed after those baselines were read and before the pruned model was aligned: of the
+# shares tried, the largest at which the answer leans on the site clearly harder than the
+# whole model's does at any seed. The whole model is trained under a variant of its own
+# rather than read from the retake, which another version of the code trained.
 KEPT_SHARES       = (0.75, 0.5, 0.25, 0.125)
 PRUNED_SHARE      = 0.5
 UNPRUNED          = "kept100"
@@ -242,9 +241,9 @@ def run_id(arm: Arm, seed: int, variant: str = "", timestamp: str | None = None)
     study reports. `timestamp` says which experiment: a sweep is filed under its own,
     and its runs are still comparable to the reported ones because a seed fixes the
     initialisation and the batch order, not the day the run happened. Left out, it is
-    the batch that trained the seed
-    (`batch_of`) — or, for a variant, the one run of it that finished
-    (`finished_timestamp`). A trial (`cfg.debug`) reads the `*_debug` runs instead.
+    the batch that trained the seed (`batch_of`) — or, for a variant, the one run of it
+    that finished (`finished_timestamp`). A trial (`cfg.debug`) reads the `*_debug` runs
+    instead.
 
     Composed here rather than shared with `training.run`, which spells the same name for
     the directory it is about to write. The two look like one convention duplicated, but
@@ -285,12 +284,6 @@ def batch_of(seed: int) -> str:
         raise SystemExit(
             f"Seed {seed} is in neither batch ({SEEDS} under {TIMESTAMP}, "
             f"{ADDED_SEEDS} under ADDED_TIMESTAMP)."
-        )
-    if not ADDED_TIMESTAMP:
-        raise SystemExit(
-            f"Seed {seed} belongs to the batch §8.1 adds, and ADDED_TIMESTAMP in "
-            f"taskalign/analysis/experiment.py is still empty. Put there the timestamp "
-            f"scripts/train.py printed when it trained seeds {ADDED_SEEDS}."
         )
     return ADDED_TIMESTAMP
 
@@ -387,10 +380,10 @@ def constrained_positions(
 ) -> tuple[int, ...]:
     """Which prompt positions a run aligned, counted back from the prompt's end.
 
-    The last prompt token, `(-1,)`, for every run trained before the position became a
-    setting: those runs recorded none, and there was nowhere else to align. Read from
-    the run's report rather than from its saved representations, which a run aligned at
-    several positions does not carry in its snapshot.
+    A report that records none is read as the last prompt token, `(-1,)`: it comes from
+    code that aligned nowhere else. Read from the run's report rather than from its saved
+    representations, which a run aligned at several positions does not carry in its
+    snapshot.
     """
     recorded = eval_report(arm, seed, variant, timestamp)["config"].get("positions")
     return tuple(recorded or (-1,))
@@ -675,9 +668,8 @@ def _state_dicts(blob: dict[str, Any], path: Path) -> dict[str, dict[str, torch.
 def _recorded_model(blob: dict[str, Any]) -> str | None:
     """The base checkpoint a run was trained from, if the trainer filed it under `extras`.
 
-    Every batch from the reported nine on did — the layer sweep and the added seeds
-    with them; the two earlier batches were trained before the trainer recorded it, so
-    for them this is `None`.
+    The reported nine and every run after them have it. The runs before them were trained
+    by a trainer that did not record it, so for them this is `None`.
     """
     extras = blob.get("extras")
     recorded = extras.get("checkpoint") if isinstance(extras, dict) else None

@@ -125,7 +125,7 @@ class Config:
         """
         override = os.environ.get("TASKALIGN_RUNS_ROOT")
         candidates = [Path(override)] if override else []
-        candidates += [self.work_root / "runs", _USB_RUNS_ROOT]
+        candidates += [self.runs_root, _USB_RUNS_ROOT]
         return tuple(root for root in candidates if root.exists())
 
     @property

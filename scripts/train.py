@@ -5,9 +5,9 @@ every one of them. How a run is built is not a setting either: `taskalign.traini
 holds that, so that this and the sweep beside it build runs the same way and their
 numbers land on one axis.
 
-`SEEDS` is the batch this ran last. The reported experiment ran 42, 43 and 44
-(`20260829-134859`); docs §8.1 added 45 and 46 to it for the robustness question
-alone (`20261105-162351`). Setting it back to the first three reruns the reported batch.
+`SEEDS` is the batch to run. The study has two: the reported experiment's 42, 43 and 44
+(`20260829-134859`), and the 45 and 46 that docs §8.1 adds to it for the robustness question
+alone (`20261105-162351`), which is the one set here.
 
 Set `DEBUG` to prove the wiring in minutes before committing a day to it.
 """
