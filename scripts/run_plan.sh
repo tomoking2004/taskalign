@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# The jobs docs §8 opens with, as stages that record themselves. All of them have run:
-# §8.6 in two stages (2026-12-22 to 25), and before it §8.5's fourth step (2026-12-14 to 16),
-# and §8.5's third step with the reported results trained and measured again at seeds 42–46
-# (2026-12-04 to 08). The next job is not decided yet (docs §8).
+# The jobs of docs §8, as stages that record themselves: §8.6 in two (`limit`, `compress`),
+# §8.5's fourth step (`track`), and its third step (`direction`) with the reported results
+# trained and measured again at seeds 42–46 (`retake`, §8.7). All of them have run, and stay
+# so that their results can be measured again from the same code.
 #
 #   bash scripts/run_plan.sh                         the last job run: check, then compress
 #   bash scripts/run_plan.sh check                   only make sure the machine is ready
@@ -25,13 +25,11 @@
 #   retake     the ablation at the same seeds (5 runs); §4.4, §5, §A.1–§A.4 and §A.6 measured
 #              again from the three arms' fifteen runs, into analyses/retake/
 #
-# The stages stay so that their results can be measured again from the same code; run bare,
-# the script starts `check` and `compress` alone. A trial of `compress` names `limit` before
-# it: the trial's runs are pruned by the importance that `limit`'s trial measures. The stages
-# of the job before them — the map, the strengths, and the second step's positions — are gone
-# from here. The first two finished (2026-11-25 and 26), and the third is to be trained again,
-# with a baseline of its own (docs §8), so starting it here would compare it with the
-# old one.
+# Run bare, the script starts `check` and `compress` alone. A trial of `compress` names
+# `limit` before it: the trial's runs are pruned by the importance that `limit`'s trial
+# measures. The map and the strengths (§8.5's first step, §8.4) are no stage here: README
+# gives their commands. Nor is §8.5's second step, whose runs are to be trained beside a
+# baseline of their own, which `sweep.py position` does not train.
 #
 # It runs from a git worktree checked out at the commit it starts from, and records into
 # the main working tree: a job of days must not take up code pushed while it runs, and
@@ -39,15 +37,15 @@
 # code is the worktree's ($PYTHONPATH), and what the code reads and writes of the
 # checkout — snapshots/ and analyses/ — is the main tree's ($TASKALIGN_CHECKOUT). Start
 # the worktree's copy from the main tree's directory, detached, inside a systemd scope of
-# its own (README, "次の一手を走らせる"): the Remote Control service's unit has
+# its own (README, "長いジョブを走らせる"): the Remote Control service's unit has
 # KillMode=process, so the job outlives a stop anyway; the scope guards against a unit
 # swapped for one with KillMode=control-group, which would stop every process in its cgroup.
 #
 # Each stage ends by committing the snapshots and analyses it produced to the main tree,
 # pulling the other machine's commits under them and pushing — so a stage that finished
 # stays finished whatever happens to the next, and pulling on the other machine brings
-# the results. Nothing rebuilds a deck: the slides are made after the results are read
-# (2026-12-04). On an RTX 5090 `limit`'s five runs took 15 hours and 50 minutes, evaluation
+# the results. Nothing rebuilds a deck: the slides are made after the results are read.
+# On an RTX 5090 `limit`'s five runs took 15 hours and 50 minutes, evaluation
 # included, and `compress` took 41 hours and 14 minutes from start to end.
 #
 # It is safe to start again from the same worktree. A run that finished is not trained
@@ -260,13 +258,13 @@ stage_retake() {
     # shellcheck disable=SC2046
     record "chore: add the reported results retaken at five seeds
 
-docs §8: the three arms at seeds 42-46 from one job, and §4.4,
+docs §8.7: the three arms at seeds 42-46 from one job, and §4.4,
 §5, §A.1-§A.4 and §A.6 measured again from them." \
         analyses/retake $(snapshots retake)
 }
 
 if [[ $CODE == "$MAIN" && " ${STAGES[*]} " != " check " ]]; then
-    echo "run this from a worktree of the commit to run, not from the main tree (README, 次の一手を走らせる)"
+    echo "run this from a worktree of the commit to run, not from the main tree (README, 長いジョブを走らせる)"
     exit 1
 fi
 # Only the job's own code has to be clean: the main tree, where `check` may run, holds
