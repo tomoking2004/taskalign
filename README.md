@@ -279,6 +279,28 @@ cat /proc/$(cat "$(ls -t logs/run-plan-*.pid | head -1)")/cgroup
 - worktree に，commit していない変更がある（試走では許す）．
 - main の作業ツリーが，rebase の途中である．
 
+### 見張る
+
+Claude Code に見張らせるなら，次のループを Bash の背景実行で走らせる．出来事があると数行を出して終わり，Claude Code に知らせが届く．
+
+```bash
+log=logs/<名前>.log; pid=$(cat logs/<名前>.pid); seen=0
+while :; do
+    kill -0 "$pid" 2>/dev/null; alive=$?
+    lines=$(wc -l < "$log")
+    sed -n "$((seen + 1)),${lines}p" "$log" | grep -E "<区切りの語>|ops-exit=|Traceback|Error|Exception|Killed|OOM|Segmentation fault|Fatal" && { echo "seen=$lines"; exit 0; }
+    [ "$alive" -eq 0 ] || { echo "gone"; exit 0; }
+    [ -z "$(find "$log" -mmin +<沈黙の上限（分）>)" ] || { echo "silent"; echo "seen=$seen"; exit 0; }
+    sleep 30
+done
+```
+
+- `ops-exit=` か `gone`（終了コードを残さずに消えた）が出るまで，返るたびに，`seen` を出た値に替えて走らせ直す．
+- `<区切りの語>` には，段や run の終わりのように，多くても数分に1回だけ出る語を入れる．
+- `silent`（ログが動かない）で返ったら，プロセスの様子を見て，生きていれば上限を延ばす．
+- 背景実行は，`timeout` を付けなければ30分で，最大の 7,200,000 を付けても2時間で切られる（2026-12 の記録）．切られたら，同じ `seen` で走らせ直す．
+- Remote Control が繋ぎ直した後は，ループが消えている．ログの末尾とプロセスを見てから，走らせ直す．
+
 ### 試走する
 
 本走の前に，切り詰めたデータで段を端から端まで通す．機体の確かめだけなら，main の作業ツリーからでも `bash scripts/run_plan.sh check` で走る．
@@ -297,7 +319,7 @@ cat /proc/$(cat "$(ls -t logs/run-plan-*.pid | head -1)")/cgroup
 
 終わったら，main の作業ツリーで `git worktree remove ../taskalign-job-<commit の hash>` を打つ．重みは `runs/` に残る．
 
-新しいジョブは，`run_plan.sh` に段を足して作る．Claude Code に本走を任せるプロンプトは，commit `582f478` の README の「次の一手を走らせる」にあるものを土台にする．
+新しいジョブは，`run_plan.sh` に段を足して作る．Claude Code に本走を任せるプロンプトは，commit `582f478` の README の「次の一手を走らせる」にあるものを土台にする．そこにあるスキルの名と `.claude/context.md` は，いまの手順では使わない．スキルの名は，始め方・見張り方なら本節と CLAUDE.md の「コミットと長い実行」に，`.claude/context.md` は [docs/](docs/README.md) に読み替える．
 
 ## 結果を読む
 
