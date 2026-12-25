@@ -56,7 +56,7 @@ SDPA と flash-attn とで，`probe_dependence_map.py reported --prompts 8` の�
 ## 走らせる
 
 ```bash
-bash scripts/run_plan.sh check             # 次のジョブ（研究文書 §8.6）の，機体の確かめだけ．本走は worktree から（後述．GPU・約41時間）
+bash scripts/run_plan.sh check             # ジョブを走らせられるかの，機体の確かめだけ．本走は worktree から（後述）
 python scripts/train.py                    # 3群 × 乱数種 45・46 を回す（研究文書 §8.1．GPU・約17時間半）
 python scripts/sweep.py strength           # 整合の強さを振る．layer で層，position で位置，direction で方向，retake で取り直し，track で方向を追う整合，limit と compress で圧縮（GPU・1 run あたり約3時間）
 python scripts/generate.py                 # モデルが読み込めて受け答えするかだけを見る
@@ -102,29 +102,31 @@ python scripts/check_tidy.py               # tmp/ の形と __pycache__ を確�
 
 **§8.5 の第3歩（答えを動かす方向に限った整合）と，学会で示した結果の取り直し（§5 と，それを支える §4.4・付録 A.1・A.4・A.6 を，付録 A.2・A.3 と合わせて，同じジョブで学習した3群から乱数種 42–46 の5本で出し直す）は，一つのジョブで走らせ終えた（2026-12-04〜08）．** 結果は研究文書の §8.5 第3歩と §8.7 に書き入れてある．**§8.5 の第4歩（答えを動かす方向を学習の途中で求め直しながら整合する）も走らせ終え（2026-12-14〜16），結果は研究文書の §8.5 第4歩に書き入れてある．** 下の表の `track`・`direction`・`retake` の段は，これらのジョブのものである．
 
-**次は §8.6（モデルを圧縮して冗長さを削ってから整合する）の後半で，実装してあり，本走は未実行である．** 前半——残す割合ごとの baseline を学習し，どこまで削るかを決める——は走らせ終え（2026-12-22〜23），50% を残すと決めた（研究文書 §8.6）．後半——50% を残したモデルに整合を掛ける——は，研究室機の GPU での `--debug` の試走を通してある（2026-12-23）．結果次第で研究の方向が変わるので，後に置いた §8.4 の層の項と §8.5 の第2歩の順序は，結果を見てから決め直す（2026-12-18 のゼミ．研究文書 §8 の冒頭）．§8.4 の層の項を走らせる前に，5本での読みの規則と，層の項で読む本数を決める．第2歩は比べる baseline と一緒に学習し直すので，`sweep.py position` で続きを走らせない．§8.2（稀な署名を表現の側で）にはまだスクリプトが無く，§8.3（答えの型のラベルで整合し，頑健性も測る）は新しい実装を要する．進捗報告を組む `update_progress.py` は，2026-11-27 のゼミで示した計画のままで，このジョブは組み直さない．ジョブは結果だけを記録し，次のゼミの資料は結果を見てから別に作る（本人の判断，2026-12-04）．
+**§8.6（モデルを圧縮して冗長さを削ってから整合する）も走らせ終え，結果は研究文書の §8.6 に書き入れてある．** 前半（`limit`．2026-12-22〜23）で，残す割合ごとの baseline を学習して 50% を残すと決め，後半（`compress`．2026-12-24〜25）で，そのモデルに整合を掛けた．
+
+**次のジョブは決まっていない．** 残した §8.4 の層の項と §8.5 の第2歩，候補に加えた，削ったモデルで方向を限って整合する測定の順序を，§8.6 の結果を見て決め直すところである（研究文書 §8 の冒頭）．§8.4 の層の項を走らせる前に，5本での読みの規則と，層の項で読む本数を決める．第2歩は比べる baseline と一緒に学習し直すので，`sweep.py position` で続きを走らせない．§8.2（稀な署名を表現の側で）にはまだスクリプトが無く，§8.3（答えの型のラベルで整合し，頑健性も測る）は新しい実装を要する．進捗報告を組む `update_progress.py` は，2026-11-27 のゼミで示した計画のままで，ジョブは組み直さない．ジョブは結果だけを記録し，次のゼミの資料は結果を見てから別に作る（本人の判断，2026-12-04）．
 
 ```bash
 bash scripts/run_plan.sh check                          # 機体が整っているかだけを見る（どの作業ツリーからでも）
 bash "$JOB"/scripts/run_plan.sh                         # check → compress（worktree から．下の始め方で）
-bash "$JOB"/scripts/run_plan.sh --debug limit compress  # その試走．何も記録しない
+bash "$JOB"/scripts/run_plan.sh --debug limit compress  # §8.6 の試走．何も記録しない
 bash "$JOB"/scripts/run_plan.sh direction               # 名指した段だけ
 ```
 
 | 段 | すること | 見込み（RTX 5090） |
 | --- | --- | --- |
-| `check` | パッケージが走らせた作業ツリーから読まれるか，GQA とリモートが揃っているか，ディスクの空きが 180GB 以上か（このジョブの重みで約156GB を使う．1 run が最良と最後の二つの checkpoint を約6GB ずつ残す）を確かめる | 数秒 |
+| `check` | パッケージが走らせた作業ツリーから読まれるか，GQA とリモートが揃っているか，ディスクの空きが 180GB 以上か（`compress` の重みが約156GB を使うのに合わせてある．1 run が最良と最後の二つの checkpoint を約6GB ずつ残す）を確かめる | 数秒 |
 | `limit` | §8.6 で，どこまで削るかを決める材料を出す（走らせ終えた）．言語側の全注意ヘッドと MLP の全ニューロンの重要度を，事前学習の重みで 1,024 問から測る（`rank_components.py`．本走では，結果のファイルが既に在れば測り直さない）．乱数種 42 の baseline を，削らないモデルと，残す割合 75／50／25／12.5% のモデルで学習し（5回），それぞれの正解率と相対感度を測る（`probe_shares.py`） | 約16時間 |
-| `compress` | §8.6 の表の行を決める．50% を残したモデル（`taskalign/analysis/experiment.py` の `PRUNED_SHARE`）で3群を，削らないモデルで baseline と proposal を，乱数種 42–44 で学習する（15回のうち，乱数種 42 の baseline 2回は `limit` のものを使うので，13回）．5群の相対感度を測り（`probe_pruning.py`），正解率と合わせて行を決める（`summarize_pruning.py`．整合が効いたかの確認に，読み取り精度も出す） | 約41時間 |
+| `compress` | §8.6 の表の行を決める（走らせ終えた）．50% を残したモデル（`taskalign/analysis/experiment.py` の `PRUNED_SHARE`）で3群を，削らないモデルで baseline と proposal を，乱数種 42–44 で学習する（15回のうち，乱数種 42 の baseline 2回は `limit` のものを使うので，13回）．5群の相対感度を測り（`probe_pruning.py`），正解率と合わせて行を決める（`summarize_pruning.py`．整合が効いたかの確認に，読み取り精度も出す） | 約41時間 |
 | `track` | 第4歩（走らせ終えた）．段の頭で，方向を固定する proposal として読む第3歩の5本（乱数種 42–46）の重みと，それぞれが固定した部分空間が在るかを確かめる．それから乱数種 42–46 のそれぞれで，$J(U_{32})$ を 500 ステップごとに求めて記録する baseline と，同じ間隔で自分の $J(U_{32})$ を求め直してその中で整合する proposal と ablation を学習する（3群 × 乱数種5つの15回）．方向を固定する群は学習せず，第3歩の run を読む．4群の相対感度と，学習後の部分空間を測り（`probe_tracking.py`），表の行・追うことの効果・終盤の動きの三つの読みを決める（`summarize_tracking.py`） | 約48時間 |
 | `direction` | 第3歩（走らせ終えた）．乱数種ごとに，baseline と方向を限らない proposal を学習し，baseline の重みから $J(U_{32})$ を求めてから，方向を限った proposal・ablation を学習する（乱数種 42–46 で20回）．4群の相対感度と，学習後に部分空間がどれだけ動いたかを測り（`probe_direction.py`），第3歩の表の行を決める（`summarize_direction.py`） | 約59時間 |
 | `retake` | 学会の結果の取り直し（走らせ終えた）．方向を限らない ablation を学習し（5回），§4.4・§5・A.1〜A.4・A.6 を出す分析9本を，引数 `retake` で3群の15 run に走らせ，`analyses/retake/` に書く | 約24時間 |
 
-`run_plan.sh` は，段の名を付けなければ `check`・`compress` を走らせる．`limit`・`track`・`direction`・`retake` の段は，同じコードで結果を測り直せるように残してある．名指せば走るが，済んだ run は学習し直さないので，測定だけをやり直す．
+`run_plan.sh` は，段の名を付けなければ，最後に走らせた `check`・`compress` を走らせる．どの段も走らせ終えていて，同じコードで結果を測り直せるように残してある．済んだ run は学習し直さないので，測定だけをやり直す．
 
-`compress` の見込みは，`limit` の5回の実時間（評価まで含めて計15時間50分，1回 約3時間10分）から，13回で計約41時間と数えた．削ったモデルの1回も，削らないモデルとほぼ同じ長さだった（学習だけで3時間5分〜3時間9分）．`probe_pruning.py` は，本走と同じ 64 問で，5 run に 94 秒（起動を含む）だったので，本走の 15 run では約5分と見込む（2026-12-22）．GPU のメモリの頂点（割り当て）は，学習で 11.5GiB，重要度の測定で 7.7GiB，相対感度の測定で 7.4GiB だった．
+§8.6 の実時間は，`limit` の学習5回が評価まで含めて計15時間50分，`compress` の全体が41時間14分だった．どちらも1回 約3時間10分で，削ったモデルの1回も，削らないモデルとほぼ同じ長さである（`compress` では，学習だけで3時間4分〜3時間9分）．`compress` の測定と表の行の決定は，15 run で約7分半だった．GPU のメモリの頂点（割り当て）は，学習で 11.5GiB，重要度の測定で 7.7GiB，相対感度の測定で 7.4GiB だった．
 
-`compress` で並べる run は，二つの commit から出る．乱数種 42 の baseline 2本は d34efd4 で学習し，残りは本走の commit で学習する．二つのあいだで変わったのは，割合の決め方と，分析と，snapshot を写すときに除く一時ファイルだけで，run の学習の計算は同じである．2本を使い回すのは，本人の判断（2026-12-23）である．
+`compress` で並べる run は，二つの commit から出る．乱数種 42 の baseline 2本は d34efd4 で，残りの13本は 55b908a で学習した．二つのあいだで変わったのは，割合の決め方と，分析と，snapshot を写すときに除く一時ファイルだけで，run の学習の計算は同じである．2本を使い回すのは，本人の判断（2026-12-23）である．
 
 始め直すときに `check` が空きの不足で止まることがある．`check` は全 run ぶんの空きを求めるからである．残りの run ぶん（1本 約12GB）が空いていると確かめたら，段を `compress` と名指して始めれば，`check` は走らない．
 
@@ -158,48 +160,9 @@ cat /proc/$(cat "$(ls -t logs/run-plan-*.pid | head -1)")/cgroup   # …/app.sli
 
 ログは main の `logs/<NAME>.log` に落ち，冒頭の `━━` の行が，走らせたコードの hash（先頭7桁）と worktree を名乗る．ジョブが終わったら，main の作業ツリーで `git worktree remove ../taskalign-job-<commit の hash>` を打って worktree を外す（重みは `runs/` に残る）．
 
-**試走は `--debug` で，同じ始め方で走らせる．** 始め方のブロックのうち，`COMMIT` を試す commit に，`sh -c '…'` の中の `run_plan.sh` を `run_plan.sh --debug <段の名>`（次のジョブなら `run_plan.sh --debug limit compress`）に，`NAME` の末尾に `-debug` を足したものに替える．乱数種の先頭2つ（`limit` は 42 だけ）で，データを切り詰めて `*_debug` の名で学習し，分析は環境変数 `TASKALIGN_DEBUG=1` のもとで，試走の run だけを読んで `analyses/debug/` に書く（git に載らない）．ただし，`track` が学習しない方向を固定する proposal だけは，第3歩の run そのものを読む——段の頭の確かめは5本とも，分析は乱数種の先頭2つを読む（理由は `probe_tracking.py` の冒頭）．commit も push もしない．まだ commit していないコードを試すなら，`git worktree add` の行までを先に打ち，worktree に差分を写してから，ブロックを初めから打ち直す．`compress` の試走には，`limit` を先に名指す——試走の run が削る部品は，`limit` の試走が測る重要度から決まるからである．終わったら，`runs/` と `snapshots/` の `*_debug` と，`analyses/debug/` をごみ箱へ送る．モデルは切り詰めないので，重みは試走でも1 run あたり約12GB で，`limit` と `compress` の試走は13 run（約156GB）を残す．ごみ箱に在るあいだは空きが戻らないので，本走の `check` が求める 180GB に足りなければ，ごみ箱から試走の分を消す．
+**試走は `--debug` で，同じ始め方で走らせる．** 始め方のブロックのうち，`COMMIT` を試す commit に，`sh -c '…'` の中の `run_plan.sh` を `run_plan.sh --debug <段の名>`（§8.6 の後半なら `run_plan.sh --debug limit compress`）に，`NAME` の末尾に `-debug` を足したものに替える．乱数種の先頭2つ（`limit` は 42 だけ）で，データを切り詰めて `*_debug` の名で学習し，分析は環境変数 `TASKALIGN_DEBUG=1` のもとで，試走の run だけを読んで `analyses/debug/` に書く（git に載らない）．ただし，`track` が学習しない方向を固定する proposal だけは，第3歩の run そのものを読む——段の頭の確かめは5本とも，分析は乱数種の先頭2つを読む（理由は `probe_tracking.py` の冒頭）．commit も push もしない．まだ commit していないコードを試すなら，`git worktree add` の行までを先に打ち，worktree に差分を写してから，ブロックを初めから打ち直す．`compress` の試走には，`limit` を先に名指す——試走の run が削る部品は，`limit` の試走が測る重要度から決まるからである．終わったら，`runs/` と `snapshots/` の `*_debug` と，`analyses/debug/` をごみ箱へ送る．モデルは切り詰めないので，重みは試走でも1 run あたり約12GB で，`limit` と `compress` の試走は13 run（約156GB）を残す．ごみ箱に在るあいだは空きが戻らないので，本走の `check` が求める 180GB に足りなければ，ごみ箱から試走の分を消す．
 
-**本走は，プロンプトを，見張り役（`claude-remote`）の Remote Control から開いたセッションに貼って始める．** 次が §8.6 の後半（`compress`）の本走のプロンプトで，本走はまだ始めていない．中の commit の hash は，後半の試走を通したもの（2026-12-23）である．実装と本走を別のセッションに分けるのは，実装やプロンプトの誤りが数日の本走にそのまま入らないよう，本走の前に，本人が確かめる区切りを置くためである（CLAUDE.md の提案の形 5）．
-
-```text
-研究文書 §8.6（モデルを圧縮して冗長さを削ってから整合する）の後半——50% を残したモデルに整合を掛ける `compress` の段——の本走を，研究室機で始めて見張ってください．前半（どこまで削るかを決める段）は走らせ終えています．後半の実装と GPU の試走は済み，commit 55b908a270ce3c3de1564afeaf5387c498beee15 として push してあります．このセッションは，見張り役（`claude-remote`）が保つ Remote Control から開いたものです．
-
-読むもの：
-- CLAUDE.md（とくに「記録と長い実行」）
-- README.md の「次の一手を走らせる」（段ごとの見込み，NVIDIA のライブラリとカーネルモジュールの版の食い違い，始め方）
-- .claude/context.md の §8.6
-- scripts/run_plan.sh の冒頭の説明
-
-すること：
-1. main の作業ツリーで一度だけ `git pull --rebase` する．commit していない変更を理由に断られたら，stash も commit もせずに報告して止まる（索引に残った変更は，ジョブの記録の commit に混ざる）．通ったら，次の三つを確かめる．どれかでも違えば，始めずに報告する．
-   - `git diff 55b908a270ce3c3de1564afeaf5387c498beee15 HEAD -- taskalign scripts pyproject.toml` が空であること．空でなければ，試走の後にコードが変わっている．
-   - `git ls-files analyses/rank-components.pt` がその名を返し，`git status --short analyses` が空であること．削る部品はこのファイルの重要度から決まる．
-   - `runs/20261222-151737_kept100_baseline_seed42/checkpoints/best.pth` と `runs/20261222-151737_kept50_baseline_seed42/checkpoints/best.pth` が在ること．前半で学習した乱数種 42 の baseline で，学習し直さずに使う．
-2. `source ~/miniforge3/etc/profile.d/conda.sh && conda activate taskalign && bash scripts/run_plan.sh check` を一度の呼び出しで走らせる．落ちたら，足りないものを報告して止まる．ディスクが足りなくても，自分では何も消さない．
-3. GPU が空いているかを見る．`nvidia-smi` は版の食い違いで動かないので使わない．`ps -eo user,pid,etime,args | grep -E '[p]ython.*(sweep|train|probe_|summarize_|rank_)'` と `fuser -v /dev/nvidia*` に，学習や分析のプロセスが無いことを確かめる．ps の行は単独の呼び出しで打つ（ほかのコマンドと繋ぐと，その呼び出し自身の行に掛かることがある）．ほかのジョブが使っていたら，始めずに報告する．
-4. README の「始め方」の一つ目のブロックを，COMMIT を 55b908a270ce3c3de1564afeaf5387c498beee15 にして，一度の呼び出しで上から順に打つ．`export PYTORCH_CUDA_ALLOC_CONF=` の行は省かない（省くと，最初に GPU へ置く所で落ちる）．段の名は付けない（check → compress が走る）．数秒おいて，別の呼び出しで二つ目のブロックを打ち，cgroup が …/app.slice/run-plan-<時刻>.scope であることを確かめる．違えば，`systemctl --user stop run-plan-<時刻>.scope` で止めて報告する．`/proc/<pid>` が無ければ，まず `logs/run-plan-<時刻>.log` の末尾を読む．ログが無ければ systemd-run が始められなかったので，`systemd-run --user --scope true` を前面で打って誤りを読む．どちらも，読んだものを報告して止まる．
-5. ログで三つを確かめる．冒頭の `━━` の行が 55b908a と worktree を名乗ること．Run 1/15（kept100 baseline，乱数種 42）が `already finished under 20261222-151737` として飛ばされたこと．Run 2/15（kept100 proposal，乱数種 42）が学習を始め，ステップが進んでいること．確かめたら，始めた時刻，worktree とログの在処，終わる見込み（13回で約41時間）を報告する．
-6. /ops:run-job の手順2の待ちで見張る．区切り（乱数種一組の完了，表の行の決定，記録と push の完了，全体の完了，異常停止）ごとにスマホへ通知する．run が一つ終わるたびには通知しない．
-   - 待ちのループでは，`grep` の結果を変数に受けてから判定する．`grep … | cut …` のように後ろへ繋ぐと，一致が無くても成功になり，待ちがすぐに返る．背景の呼び出しは，`timeout` を付けなければ30分で，最大の 7,200,000 を付けても2時間で切られるので，その前に自分で返して起こし直す．
-   - Run 3/15（kept50 baseline，乱数種 42）も飛ばされたことを確かめる．このジョブで学習する最初の削った run（Run 4/15，kept50 proposal，乱数種 42）が終わったら，その `metrics/eval.json` の `config.pruning` が，`heads_per_block` は [8]，`neurons_per_block` は [1280] であることを確かめる．違えば，ジョブは止めずに，すぐ本人に知らせる．
-   - Remote Control が繋ぎ直した後は待ちが消えているので，本人から一言届いたら，/ops:check-job で様子を取り戻し，待ちを起こし直す．
-7. 全体が終わったら，`analyses/summarize-pruning.json` から，当てはまった表の行，相対感度（m = 32）の変化率・交互作用・proposal − ablation と，正解率の proposal − baseline・proposal − ablation を，どれも区間と一緒に報告する．行の意味は研究文書 §8.6 の表の文をそのまま使い，それより強く言わない．研究文書への書き入れは，本人の指示を待つ．
-8. `ops-exit=` が 0 でなければ，次のどちらかを見分けて報告し，本人の指示を待つ．自分で始め直さない．
-   - 記録の git（commit・pull・push）で落ちた：学習と測定の結果は，main の作業ツリーに残っている．誤りの文と，`git status -sb` と `git log --oneline origin/main..HEAD` の出力を報告する．push だけが失敗した commit は，始め直しても，次に新しい結果が記録されるまで push されない．
-   - それ以外：ログの該当箇所と原因の見立てを報告する．
-
-守ること：
-- コードと設定を変えない．落ちても，直さずに本人に確かめる．
-- 手順1の pull と，ジョブが自分で行う記録のほかに，commit・push・pull をしない．
-- ジョブが終わるまで，worktree を消さない．見張り役（`claude-remote`）を止めたり起こし直したりしない．
-- `runs/` と `snapshots/` にある済んだ run を消さない．とくに，§8.4 の強さ，§8.5 の第1歩のマップ，§A.5 の層の試走に使った run の重みと記録は，§8.4 の層の項と §8.5 の第2歩を学習し直すまで残すと決めてある（研究文書 §8 の冒頭）．
-- 残す割合（50%）と §8.6 の読みの表を，結果を見てから変えない．研究文書の数値と主張の強さを変えない．アブストラクトと予稿（papers/pcsj-imps-2026/）に触れない．外部に送らない．
-
-確かめること：`echo '{}' | python papers/pcsj-imps-2026/check.py --hook` が何も言わないこと．
-
-報告の形：始めた commit と worktree の在処，始めた時刻，ログの在処，終わる見込み，見送った点と理由．
-```
+**本走は，プロンプトを，見張り役（`claude-remote`）の Remote Control から開いたセッションに貼って始める．** 次のジョブが決まっていないので，いま貼るプロンプトは無い．次のジョブのものは，§8.6 の後半を始めたプロンプト（commit `582f478` の README のこの節）を土台に書き，ここに置く．中の commit の hash は，試走を通したものにする．実装と本走を別のセッションに分けるのは，実装やプロンプトの誤りが数日の本走にそのまま入らないよう，本走の前に，本人が確かめる区切りを置くためである（CLAUDE.md の提案の形 5）．
 
 **6位置に掛けた run の表現は，git に載らない．** §8.5 の第2歩は6位置すべてに掛ける．その run の `metrics/representations.pt` は約290MB になり，GitHub が1ファイルに許す 100MB を超えるので，前のジョブはこのファイルだけを除いて snapshot を記録した．済んだ1本のファイルは，研究室機の `runs/` と作業ツリーに，git の外のまま在る．第2歩を学習し直すジョブも，同じように除く．どの位置に掛けたかは `eval.json` の `config.positions` が持つ．
 
@@ -270,7 +233,7 @@ python scripts/update_progress.py
 
 **逆に言えば，重みは clone に付いてこない．** 本走9 run と §8.1 の6 run の `checkpoints/best.pth` は，それを回したマシン（`log.txt` の環境バナーによれば Ubuntu 26.04・RTX 5090）の `runs/` にしかない．`probe_bypass.py`・`probe_bypass_pullback.py`・`probe_dependence.py`・`probe_dependence_map.py`・`probe_drift.py` はこれを要求するので，そのマシンで走らせるか，重みを先に持ってくる．持ってくるなら，実行機の `runs/` の写しを USB（`E:\runs`）に置くか，置き場所を `$TASKALIGN_RUNS_ROOT` で名指しする——重みを読む側は run ごとに，`$TASKALIGN_RUNS_ROOT`・ローカルの `runs/`・`E:\runs` の順に探す（`taskalign/config.py` の `run_roots`）．
 
-`snapshots/` には11のバッチが在る．研究文書の主結果（§5）が報告するのは `20260829-134859` の9 run（3群 × 3 seed）である．引数なしでこの9 run だけを読む分析は7本ある（`summarize_runs.py`・`probe_signature.py`・`probe_operators.py`・`stratify_by_frequency.py`・`probe_bypass.py`・`probe_bypass_pullback.py`・`probe_dependence.py`）．§8.6 の run のうち，残す割合ごとの baseline 5本は `kept100`・`kept75`・`kept50`・`kept25`・`kept12.5` の名で `20261222-151737` に在り，`probe_shares.py` が読む．`probe_pruning.py`・`summarize_pruning.py` は，このうち `kept100` と `kept50` を，まだ学習していない `compress` の13 run と合わせて読む．`audit_dataset.py` と `rank_components.py` は run を読まない．`20261105-162351` の6 run は §8.1 で足した乱数種 45・46（3群 × 2 seed）で，主結果には入れず，`probe_drift.py`・`normalize_drift.py` だけが読む．`20260830-223056` の2 run は層を第8層・第24層に移した試走（研究文書 §A.5），`20261125-193824` の3 run は整合の強さを振ったもの（§8.4），`20261126-051822` の1 run は §8.5 第2歩の1本目で，`probe_dependence_map.py` と `summarize_sweep.py`・`summarize_relocation.py` が読む．§8.5 第3歩と学会の結果の取り直しのジョブの run は，`retake`（取り直しの3群）と `direction`（方向を限った2群）の名で，`20261204-201824`（`direction` の段の20 run）と `20261207-110121`（`retake` の段の5 run）に在り，`probe_direction.py`・`summarize_direction.py` と，引数 `retake` を付けた分析9本が読む．§8.5 第4歩のジョブの run は，`tracked`（方向を記録する baseline と，方向を追う proposal・ablation）の名で `20261214-172129`（15 run）に在り，`probe_tracking.py`・`summarize_tracking.py` が，方向を固定する proposal として第3歩の `direction` の proposal と並べて読む．`20260727-002344` の9 run は同じ実験を旧版のコードで走らせたもので，走り直す前の報告の記録として残してある．`20260714-033208` の3 run は seed を振る前の単一 seed の実験で，[presentations/](presentations/) の前期公開（2026-07-24）のポスターの裏付けとして残してある——**どちらも別の実行なので，数値が研究文書と一致しなくて当然である．**
+`snapshots/` には12のバッチが在る．研究文書の主結果（§5）が報告するのは `20260829-134859` の9 run（3群 × 3 seed）である．引数なしでこの9 run だけを読む分析は7本ある（`summarize_runs.py`・`probe_signature.py`・`probe_operators.py`・`stratify_by_frequency.py`・`probe_bypass.py`・`probe_bypass_pullback.py`・`probe_dependence.py`）．§8.6 の run のうち，残す割合ごとの baseline 5本は `kept100`・`kept75`・`kept50`・`kept25`・`kept12.5` の名で `20261222-151737` に在り，`probe_shares.py` が読む．`compress` の段の13 run は，`kept100`（baseline と proposal）と `kept50`（3群）の名で `20261224-011505` に在る．`probe_pruning.py`・`summarize_pruning.py` は，これを，`20261222-151737` の `kept100`・`kept50` の baseline と合わせて読む．`audit_dataset.py` と `rank_components.py` は run を読まない．`20261105-162351` の6 run は §8.1 で足した乱数種 45・46（3群 × 2 seed）で，主結果には入れず，`probe_drift.py`・`normalize_drift.py` だけが読む．`20260830-223056` の2 run は層を第8層・第24層に移した試走（研究文書 §A.5），`20261125-193824` の3 run は整合の強さを振ったもの（§8.4），`20261126-051822` の1 run は §8.5 第2歩の1本目で，`probe_dependence_map.py` と `summarize_sweep.py`・`summarize_relocation.py` が読む．§8.5 第3歩と学会の結果の取り直しのジョブの run は，`retake`（取り直しの3群）と `direction`（方向を限った2群）の名で，`20261204-201824`（`direction` の段の20 run）と `20261207-110121`（`retake` の段の5 run）に在り，`probe_direction.py`・`summarize_direction.py` と，引数 `retake` を付けた分析9本が読む．§8.5 第4歩のジョブの run は，`tracked`（方向を記録する baseline と，方向を追う proposal・ablation）の名で `20261214-172129`（15 run）に在り，`probe_tracking.py`・`summarize_tracking.py` が，方向を固定する proposal として第3歩の `direction` の proposal と並べて読む．`20260727-002344` の9 run は同じ実験を旧版のコードで走らせたもので，走り直す前の報告の記録として残してある．`20260714-033208` の3 run は seed を振る前の単一 seed の実験で，[presentations/](presentations/) の前期公開（2026-07-24）のポスターの裏付けとして残してある——**どちらも別の実行なので，数値が研究文書と一致しなくて当然である．**
 
 **2026-08-30 までの run の名前と `log.txt` の時刻は，実際より先を指している．** 実行機の時計が進んでいたためで，修理したときの記録では約9時間である（確かめられるのは向きだけ——`20260830-223056` の2 run は，名前の時刻より前の 2026-08-30 19:23 に記録されている）．名前は識別子であって測定値ではないので，直していない．時計は 2026-08-30 に NICT へ同期させてあり（実行機の `/etc/chrony/sources.d/nict.sources` と `/etc/chrony/conf.d/authselectmode.conf`．理由はそのコメントにある），`20261105-162351` の名前は実時刻である．
 
@@ -339,7 +302,7 @@ scripts/
   normalize_drift.py        その距離を，対照の分布の形と別の比の作り方で読み直す
   update_poster.py          その結果を，§8.1 の読みとともにポスターの3.3節へ書く（torch 不要）
   update_progress.py        analyses/ にある結果から，11/27 の進捗報告を組む（torch 不要）
-  run_plan.sh               §8 の冒頭が決めたジョブ（次の §8.6 と，走らせ終えた §8.5 第4歩・第3歩・学会の結果の取り直し）を，固定した worktree から走らせ，段ごとに記録する
+  run_plan.sh               §8 の冒頭が決めたジョブ（§8.6，§8.5 第4歩・第3歩，学会の結果の取り直し．どれも走らせ終えた）を，固定した worktree から走らせ，段ごとに記録する
   check_tidy.py             tmp/ の形と __pycache__ を確かめる（CLAUDE.md の決まりの機械の検査）
 ```
 
@@ -361,7 +324,7 @@ scripts/
 
 **整合の場所を変えるレバーは三つある．** 層を選ぶ側（`Settings.layers`）は，`sweep.py layer` が第8層・第24層を seed 42 で走らせてある．位置を選ぶ側（`Settings.positions`）は，プロンプトの末尾から数えた位置を渡す．`sweep.py position` は，マップの選んだ位置（6位置すべて）に掛けて，proposal と ablation を乱数種3つずつ学習する．6本のうち1本まで済んでいる．方向を限る側には二通りある．方向を固定する `Settings.align_subspace` には，`sweep.py direction` が乱数種ごとに baseline を学習してから，その重みで $J(U_{32})$ を求めて渡す（走らせ終えた）．方向を追う `Settings.track_subspace` では，`sweep.py track` が $J(U_{32})$ を学習の途中で求め直させる（走らせ終えた）．複数の層に同時に掛ける学習は，`Settings.layers` に複数の層を渡せば走る（場所ごとの損失の平均）．こちらは実装してあり，未実行である．分析の側は一つの層に掛けた run しか読まない（`analysis/experiment.py` の `constrained_layer` が断る）ので，読むには手を入れる．複数の位置に掛けた run では，`representations` が最初の位置の表現を返す．
 
-**モデルの部品を削る口は `SmolVLM.prune`** である．言語側の注意ヘッドと MLP の中間のニューロンのうち，マスクの外のものの出力を 0 に固定する（研究文書 §8.6）．出力の射影に入る手前で掛けるので，削った部品の重みには勾配が流れない．マスクはモデルのバッファなので，checkpoint に重みと一緒に残り，`trained_model` は読み戻すときに同じ部品を削る．`Settings.keep` が残す割合を決め，マスクは `run_training(pruning=…)` で渡す．`sweep.py limit` と `sweep.py compress` が使う（実装してあり，未実行）．
+**モデルの部品を削る口は `SmolVLM.prune`** である．言語側の注意ヘッドと MLP の中間のニューロンのうち，マスクの外のものの出力を 0 に固定する（研究文書 §8.6）．出力の射影に入る手前で掛けるので，削った部品の重みには勾配が流れない．マスクはモデルのバッファなので，checkpoint に重みと一緒に残り，`trained_model` は読み戻すときに同じ部品を削る．`Settings.keep` が残す割合を決め，マスクは `run_training(pruning=…)` で渡す．`sweep.py limit` と `sweep.py compress` が使う．
 
 **研究文書 §8.3 が計画する学習——答えの型をラベルにして整合する——は，未実装である．**
 
@@ -388,7 +351,7 @@ scripts/
 | 選んだ位置への掛け直しと，表の行（§8.5 第2歩） | `sweep.py position` が proposal と ablation を学習し，`probe_dependence_map.py position` がその位置の相対感度を測り，`summarize_relocation.py` が乱数種を対にした四つの差（相対感度と正解率の，proposal − baseline と proposal − ablation）から行を決める．掛けた位置の分離度も `eval.json` から並べる |
 | 答えを動かす方向に限った整合と，表の行（§8.5 第3歩） | `sweep.py direction` が乱数種ごとに baseline を学習し，その重みから $J(U_{32})$ を検証用の分割の 64 問で求め（`analysis/jacobian.py` の `answer_subspace`．答えの語彙は §A.4 と同じ報告用データのもの），`Trainer._project` がその座標を整合損失に渡す．`probe_direction.py` が4群の相対感度を §A.4 第3段と同じ測り方で測り，学習後に求め直した $J(U_{32})$ と固定したものとの主角の余弦を，baseline どうしの目安と並べる．`summarize_direction.py` が四つの差から行を決める（`analysis/dependence.py` の `outcome`．第2歩と共有）．語彙を報告用データにした根拠の数（ほかの分割の語彙で作った $U_{32}$ の隔たり）は `audit_dataset.py` が出す．研究室機で走らせ終えた（2026-12-04〜07） |
 | 答えを動かす方向を追いながら掛ける整合と，三つの読み（§8.5 第4歩） | `sweep.py track` が乱数種ごとに，baseline と，方向を追う proposal と ablation を学習する（15回）．3群とも，`Trainer.on_step_start` が学習の 500 ステップごとに（最初は1ステップ目，事前学習の重み），schedule-free の評価側の重みで $J(U_{32})$ を求め直す（求める関数は `analysis/jacobian.py` の `answer_tracker`．問と答えの語彙は第3歩と同じ）．proposal と ablation は整合の射影をそれに差し替え，baseline は記録だけする．方向を固定する proposal は学習せず，第3歩の run（`direction` の proposal）を読む（本人の判断，2026-12-14）．`run_plan.sh` は段の頭で，その5本の重みと固定した部分空間が在るかを確かめる．`probe_tracking.py` は，4群の相対感度を第3歩と同じ測り方で測り，学習後に求め直した $J(U_{32})$ を突き合わせる——方向を固定した proposal のものは固定した部分空間と（目安はこのジョブの baseline どうし），方向を追った run のものはその run が最後に求めた基底とである．`summarize_tracking.py` は三つの読みを決める．表の行（`analysis/dependence.py` の `outcome`）と，追う proposal − 固定する proposal と，終盤の動きである．終盤の動きは，部分空間が1回に動いた量（1 − 前回との主角の余弦の平均）を最後の15回で平均し，追う proposal − baseline から読む．序盤（最初の15回）の動きと ablation の動きは，横に並べるだけである．研究室機で走らせ終えた（2026-12-14〜16） |
-| 部品の重要度，どこまで削るか，削ったモデルでの整合と表の行（§8.6） | `rank_components.py` が，問ごとの答えの損失を部品の係数で微分し（`SmolVLM.component_gradients`），絶対値の平均を重要度として書く．`sweep.py limit` が残す割合ごとの baseline を学習し，`probe_shares.py` が正解率と相対感度を並べる．それを見て決めた割合は `analysis/experiment.py` の `PRUNED_SHARE` にある．`sweep.py compress` がその割合で3群を，削らないモデルで baseline と proposal を学習する．`probe_pruning.py` が相対感度を §A.4 第3段と同じ測り方で測り，`summarize_pruning.py` が変化率と交互作用を作って行を決める（`pruned_outcome`）．こちらで決めた設定と理由は `components.py` の冒頭にもある．割合を決めるところまで走らせ終え（2026-12-22〜23），`compress` は実装してあり，未実行 |
+| 部品の重要度，どこまで削るか，削ったモデルでの整合と表の行（§8.6） | `rank_components.py` が，問ごとの答えの損失を部品の係数で微分し（`SmolVLM.component_gradients`），絶対値の平均を重要度として書く．`sweep.py limit` が残す割合ごとの baseline を学習し，`probe_shares.py` が正解率と相対感度を並べる．それを見て決めた割合は `analysis/experiment.py` の `PRUNED_SHARE` にある．`sweep.py compress` がその割合で3群を，削らないモデルで baseline と proposal を学習する．`probe_pruning.py` が相対感度を §A.4 第3段と同じ測り方で測り，`summarize_pruning.py` が変化率と交互作用を作って行を決める（`pruned_outcome`）．こちらで決めた設定と理由は `components.py` の冒頭にもある．走らせ終えた（2026-12-22〜25） |
 | 学会で示した結果の取り直し（§8.7） | `sweep.py direction` と `sweep.py retake` が3群を乱数種 42–46 で学習し（variant `retake`），§4.4・§5・A.1〜A.4・A.6 の分析9本が引数 `retake` でそれを読んで `analyses/retake/` に書く（`analysis/experiment.py` の `RunSet`・`chosen_runs`）．5本での値・乱数種を対にした区間・乱数種ごとの符号までを出し，5本での読みの規則は持たない．研究室機で走らせ終えた（2026-12-04〜08） |
 | 「利用が伴っていない」の測定・第1段（§A.4） | `probe_bypass.py`——checkpoint の出力層から答えの**先頭トークン**の行を抜き，中心化した主成分 $m$ 本を $U$ とする．表現を $U$ の中と外へ射影して同じプローブを掛け，**中と外の両方**を同次元のランダム直交基底と比べる．部分空間の道具は `analysis/subspaces.py` にあり，第2段と共有する |
 | 「利用が伴っていない」の測定・第2段（§A.4） | `probe_bypass_pullback.py`——部分空間 $U$ の各方向をベクトル–ヤコビ積で第16層へ引き戻し（`SmolVLM.readout_from_site` が site と読み出しを微分可能なまま返す），直交化して $U$ の代わりに使う．引き戻す前後の cos も測る——1 に近ければ第1段の近似は正しかったことになる（実際は 0.2 台だった） |

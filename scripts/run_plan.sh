@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# The jobs context.md §8 opens with, as stages that record themselves: §8.6, whose second
-# stage is the job to run next (its first ran on 2026-12-22 and 23), and before it §8.5's
-# fourth step (2026-12-14 to 16), and §8.5's third step with the reported results trained and
-# measured again at seeds 42–46 (2026-12-04 to 08).
+# The jobs context.md §8 opens with, as stages that record themselves. All of them have run:
+# §8.6 in two stages (2026-12-22 to 25), and before it §8.5's fourth step (2026-12-14 to 16),
+# and §8.5's third step with the reported results trained and measured again at seeds 42–46
+# (2026-12-04 to 08). The next job is not decided yet (context.md §8).
 #
-#   bash scripts/run_plan.sh                         the next job: check, then compress
+#   bash scripts/run_plan.sh                         the last job run: check, then compress
 #   bash scripts/run_plan.sh check                   only make sure the machine is ready
-#   bash scripts/run_plan.sh --debug limit compress  a trial of the next job, in minutes
+#   bash scripts/run_plan.sh --debug limit compress  a trial of that job, in minutes
 #   bash scripts/run_plan.sh --debug direction       a trial of the stages named
 #
 #   check      the package, the dataset, the disk and the remote are where the job needs them
@@ -25,13 +25,13 @@
 #   retake     the ablation at the same seeds (5 runs); §4.4, §5, §A.1–§A.4 and §A.6 measured
 #              again from the three arms' fifteen runs, into analyses/retake/
 #
-# `limit`, `track`, `direction` and `retake` stay so that their results can be measured again
-# from the same code; run bare, the script starts none of them. A trial of `compress` names
-# `limit` before it: the trial's runs are pruned by the importance that `limit`'s trial
-# measures. The stages of the job before them — the map, the strengths, and the second step's
-# positions — are gone from here. The first two finished (2026-11-25 and 26), and the third is
-# to be trained again after §8.6, with a baseline of its own (context.md §8), so starting it
-# here would compare it with the old one.
+# The stages stay so that their results can be measured again from the same code; run bare,
+# the script starts `check` and `compress` alone. A trial of `compress` names `limit` before
+# it: the trial's runs are pruned by the importance that `limit`'s trial measures. The stages
+# of the job before them — the map, the strengths, and the second step's positions — are gone
+# from here. The first two finished (2026-11-25 and 26), and the third is to be trained again,
+# with a baseline of its own (context.md §8), so starting it here would compare it with the
+# old one.
 #
 # It runs from a git worktree checked out at the commit it starts from, and records into
 # the main working tree: a job of days must not take up code pushed while it runs, and
@@ -48,7 +48,7 @@
 # stays finished whatever happens to the next, and pulling on the other machine brings
 # the results. Nothing rebuilds a deck: the slides are made after the results are read
 # (2026-12-04). On an RTX 5090 `limit`'s five runs took 15 hours and 50 minutes, evaluation
-# included, and at that `compress` takes about 41 hours.
+# included, and `compress` took 41 hours and 14 minutes from start to end.
 #
 # It is safe to start again from the same worktree. A run that finished is not trained
 # again; the measurements run again from the weights and write what they wrote before, but
