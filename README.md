@@ -16,7 +16,7 @@ GQA の各質問には functional program が付いている．その演算子�
 | [.ledger/](.ledger/) | 決定，主張してよい範囲，未決の問い，残した測定の順序 |
 | [references/](references/README.md) | 論文の要約．1本につき1ファイル |
 | [papers/](papers/) | 学会予稿と修士論文の原稿．組版の決まりは [papers/principles.md](papers/principles.md) |
-| [presentations/](presentations/) | ゼミと学会の発表資料．どれも作った時点の記録である．作り方は [presentations/principles.md](presentations/principles.md) |
+| [presentations/](presentations/) | ゼミと学会の発表資料．どれも作った時点の記録である |
 | [snapshots/](snapshots/) | 学習した run の記録．重みは含まない |
 | [analyses/](analyses/) | run を測った結果．`docs/` の数値の出どころ |
 | [CLAUDE.md](CLAUDE.md) | このリポジトリでの作業の仕方 |
@@ -34,10 +34,7 @@ pip install torch torchvision --index-url https://download.pytorch.org/whl/cu132
 pip install -e .
 ```
 
-`pip install -e .` を済ませると，`scripts/` のスクリプトは，どの作業ディレクトリからでも動く．次の二つは，要るときに足す．
-
-- lint：`pip install ruff` で入れ，`ruff check taskalign scripts` を走らせる．
-- ポスターの更新（`update_poster.py`）：`pip install -e .[poster]` で lxml を入れる．
+`pip install -e .` を済ませると，`scripts/` のスクリプトは，どの作業ディレクトリからでも動く．lint は，要るときに `pip install ruff` で入れ，`ruff check taskalign scripts` を走らせる．
 
 学習ループの [train4all](https://github.com/tomoking2004/train4all) は，`pyproject.toml` でリリースタグに固定してある．`main` を追うと，出力の形が実験の途中で変わりうるからである．
 
@@ -191,15 +188,9 @@ GPU，学習済みの重み，GQA の質問ファイルと画像が要る．重�
 - `probe_bypass.py`，`probe_bypass_pullback.py`，`probe_dependence.py`
 - `probe_drift.py`，`normalize_drift.py`
 
-### 資料と検査
+### 検査
 
-次の三つは torch を使わない．
-
-| スクリプト | すること |
-| --- | --- |
-| `update_poster.py` | `analyses/probe-drift.json` の値と読みを，学会のポスターの 3.3 節に書く |
-| `update_progress.py` | `analyses/` の結果から，2026-11-27 の進捗報告を組む |
-| `check_tidy.py` | `tmp/` の中身と `__pycache__` を，CLAUDE.md の決まりに照らす．外れがあれば表示し，終了コード 1 を返す |
+`check_tidy.py` は，`tmp/` の中身と `__pycache__` を，CLAUDE.md の決まりに照らす．外れがあれば表示し，終了コード 1 を返す．torch は使わない．
 
 ## 長いジョブを走らせる
 
@@ -226,7 +217,7 @@ GPU，学習済みの重み，GQA の質問ファイルと画像が要る．重�
 
 | 測定 | 順 | 実時間（RTX 5090） |
 | --- | --- | --- |
-| 頑健性に乱数種を足す（§8.1） | `train.py` → `probe_drift.py` → `normalize_drift.py` → `update_poster.py` | 学習に約17時間半，測定に約3時間 |
+| 頑健性に乱数種を足す（§8.1） | `train.py` → `probe_drift.py` → `normalize_drift.py` | 学習に約17時間半，測定に約3時間 |
 | 相対感度のマップ（§8.5 第1歩） | `probe_dependence_map.py reported` → `probe_dependence_map.py layer` | |
 | 整合の強さ（§8.4） | `sweep.py strength` → `probe_dependence_map.py strength` → `summarize_sweep.py` | 学習に約9時間 |
 
