@@ -15,7 +15,7 @@ GQA の各質問には functional program が付いている．その演算子�
 | [docs/](docs/README.md) | 研究文書．問い，手法，結果，限界と，主結果の後の測定．書き方の原則は [docs/principles.md](docs/principles.md) |
 | [.ledger/](.ledger/) | 決定，主張してよい範囲，未決の問い，残した測定の順序 |
 | [references/](references/README.md) | 論文の要約．1本につき1ファイル |
-| [papers/](papers/) | 学会予稿と修士論文の原稿．組版の決まりは [papers/principles.md](papers/principles.md) |
+| [papers/](papers/) | 学会予稿と修士論文の原稿．書き方と組版の決まりは [papers/principles.md](papers/principles.md) |
 | [presentations/](presentations/) | ゼミと学会の発表資料．どれも作った時点の記録である |
 | [snapshots/](snapshots/) | 学習した run の記録．重みは含まない |
 | [analyses/](analyses/) | run を測った結果．`docs/` の数値の出どころ |
