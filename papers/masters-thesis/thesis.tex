@@ -2,7 +2,7 @@
 % 組版: platex thesis.tex を3回（相互参照と目次に2回，しおりの頁ラベルが落ち着くのに3回目．警告は出ない）→ dvipdfmx thesis.dvi．
 % 環境変数 SOURCE_DATE_EPOCH=1793289288（2026-10-29，提出の版では提出日に改める）と FORCE_SOURCE_DATE=1 を立てて組む——立てないと，
 % ソースが同じでも作成日時とフォントの名が変わり，pdf のバイトの8割余りが変わる．
-% 組版原則は ../principles.md ——プリアンブルへの追加・変更はそちらの規則に従う．
+% 組版原則はスキル write-paper（.claude/skills/write-paper/ の typesetting.md と venues/masters-thesis.md）——プリアンブルへの追加・変更はそちらの規則に従う．
 %
 % 執筆の親文書は docs/ である．各節の〔執筆メモ〕に対応する節番号を記した．
 % 本文の執筆の前提とした測定（表現の頑健性の向きを決める乱数種の追加，研究文書 §8.1）は 2026-11-06 に済んだので，本文は 2026-11-13 から書く．残る §8.2，§8.3，§8.4 の層とモデル・データ，§8.5 第2歩は，今後の課題として書く．
@@ -68,7 +68,7 @@
 \draftnote{指導教員・研究室・（あれば）計算資源等への謝辞．最後に書く．}
 
 % ---------------- 参考文献 ----------------
-% 研究文書の参考文献と references/ のノートに対応．並びは本文での初出順（../principles.md）．
+% 研究文書の参考文献と references/ のノートに対応．並びは本文での初出順（スキル write-paper の typesetting.md §5）．
 \begin{thebibliography}{99}
 \bibitem{wani} F. A. Wani {\it et al.}, ``Same Answer, Different Representations: Hidden Instability in VLMs,'' arXiv:2602.06652, 2026.
 \bibitem{belinkov} Y. Belinkov, ``Probing Classifiers: Promises, Shortcomings, and Advances,'' {\it Computational Linguistics}, vol. 48, no. 1, pp. 207--219, 2022.

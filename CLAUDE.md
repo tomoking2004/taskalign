@@ -4,7 +4,7 @@
 
 - 原稿の締切は 2026-10-16 23:59 JST で，提出版は教授の了承を得た 70fb342 である．締切を過ぎたので `manuscript.tex`・`manuscript.pdf` を変えない——アップロードした PDF とリポジトリの組版結果を一致させておくためである．
 - アブストラクトは教授が了承した文である．変えるときは本人の判断を仰ぐ．
-- 書式の定め（ページ上限に収める手段の順序を含む）は，公式テンプレート [papers/pcsj-imps-2026/template/](papers/pcsj-imps-2026/template/) と [papers/principles.md](papers/principles.md) にある．手元の `pcsjimps-j.sty` は公式と同一に保ち，書き換えない．
+- 書式の定め（ページ上限に収める手段の順序を含む）は，公式テンプレート [papers/pcsj-imps-2026/template/](papers/pcsj-imps-2026/template/) と，論文のスキル write-paper の [venues/pcsj-imps.md](.claude/skills/write-paper/venues/pcsj-imps.md)・[writing.md](.claude/skills/write-paper/writing.md) にある．手元の `pcsjimps-j.sty` は公式と同一に保ち，書き換えない．
 - PostToolUse フック（[.claude/settings.json](.claude/settings.json)）が，Edit・Write・Bash・PowerShell の後に [papers/pcsj-imps-2026/check.py](papers/pcsj-imps-2026/check.py) `--hook` を走らせる．`manuscript.tex`・`manuscript.pdf`・`pcsjimps-j.sty` が提出版 70fb342 と違えば，違うファイルと戻し方（`git checkout 70fb342 -- <path>`）を返すので，知らされたら戻す．引数なしの check.py は組版し直して書式を検査し，`manuscript.pdf` を上書きする．走らせたら，終えたあとで 70fb342 の版に戻す．
 
 ## 頼まれた作業は原則ひとつのセッションで確定版まで済ませる
@@ -48,8 +48,34 @@
 | このファイル（CLAUDE.md） | 作業の進め方の全体：予稿を変えないこと，委譲，外部への連絡，確定版で終えることと仕上げの基準，tmp/ の置き方，`.ledger/` への書き方，コミットと長い実行，プラグインの更新 |
 | [docs/principles.md](docs/principles.md) | 研究文書（[docs/](docs/README.md)）の書き方：何を書き，どう組み，どの強さで言い切るか．既存研究の扱い，どの記録が何を受け持つか，確定版の定義も持つ |
 | [.ledger/](.ledger/) | 後の仕事を縛る決定・主張してよい範囲・未決の問い・測定の順序．これらの唯一の在処で，手法・設計・測った値は研究文書が持つ．書き込みは常に許可されていて，承認を待たない——本人の指示（2026-12-25）である．書く条件と書式は，この文書の「`.ledger/` に書くとき」にある |
-| [papers/principles.md](papers/principles.md) | 論文（予稿・修論）の組版と書き方，教授の注釈の反映のしかた |
+| [.claude/skills/](.claude/skills/) | 成果物（予稿・修論・ポスター・スライド）の書き方・組版・造形と，指摘の往復．使い分けと，スキルに渡すこのリポジトリの事柄は，下の「成果物は，スキルで書き，仕上げる」にある |
+| [presentations/principles.md](presentations/principles.md) | この研究の発表資料にだけ効く定め．スキルの規則に加えて当てる．発表したポスターの一枚にだけ効く定めは，隣の [20261116_PCSJ-IMPS2026_ポスターの定め.md](presentations/20261116_PCSJ-IMPS2026_ポスターの定め.md) |
 | [papers/pcsj-imps-2026/check.py](papers/pcsj-imps-2026/check.py) | 予稿の書式の機械検査（引数なし）と，提出版との照合（フックで自動実行） |
+
+## 成果物は，スキルで書き，仕上げる
+
+成果物（予稿・修論・ポスター・スライド）を磨く手段は，[.claude/skills/](.claude/skills/) のスキルの組だけが持つ．スキルは，研究室で配れるように，このリポジトリのどのファイルにも依らない形で書く（本人の指示，2027-01-01）．だから，このリポジトリとこの研究に固有の事柄は，スキルに書かず，下の表と，表が指すファイルに書く（本人の指示，2027-01-02）．
+
+| スキル | いつ使うか |
+| --- | --- |
+| [write-paper](.claude/skills/write-paper/SKILL.md) | 予稿・修論の原稿を書く・直す・上限に収める・仕上げる |
+| [make-presentation](.claude/skills/make-presentation/SKILL.md) | スライド・ポスターを作る・直す・仕上げる |
+| [reflect-remarks](.claude/skills/reflect-remarks/SKILL.md) | 教授か本人の指摘が版に届いた，本人が版を「承認」と言った，送ったと告げた |
+
+三つが共に読む観点は [shared/deliverables.md](.claude/skills/shared/deliverables.md) にある．その §1 が挙げる，プロジェクトから受け取るものは，このリポジトリでは次のとおりである．
+
+| 受け取るもの | このリポジトリでの在処 |
+| --- | --- |
+| 研究の記録 | [docs/](docs/README.md)（研究文書）．語と定義の規定は [docs/principles.md](docs/principles.md) の §1・§7 |
+| 解析の出力 | `analyses/` |
+| 主張の範囲 | [.ledger/claims.md](.ledger/claims.md) |
+| 媒体の定め | 予稿は [papers/pcsj-imps-2026/template/](papers/pcsj-imps-2026/template/)，登録した題と著者は [presentations/abstract.md](presentations/abstract.md) |
+| 変えてはいけない版 | 提出した予稿（冒頭の節）と，発表を終えた `presentations/` の資料 |
+| 指摘と版の置き場 | 教授に送った版は `tmp/professor/`，本人が確かめた版は `tmp/review/`，目録は `tmp/README.md`（下の「tmp/ は，置くものを決めて保つ」） |
+| 研究に固有の定め | この研究の発表資料に効く定め（呼び名，主張の言い方，群の色，先行研究の書き方）は [presentations/principles.md](presentations/principles.md)．発表した PCSJ/IMPS 2026 のポスターの一枚にだけ効く定めは [presentations/20261116_PCSJ-IMPS2026_ポスターの定め.md](presentations/20261116_PCSJ-IMPS2026_ポスターの定め.md) で，そのポスターを直すときか，その図を使うときにだけ読む |
+
+- 指摘から育てる規則のうち，どの研究にも効くものは，スキルの規則のファイルに書く（上の「本人の指摘は，その場で規定にする」）．この研究か一つの資料にだけ効くものは，上の表の「研究に固有の定め」のファイルに書く．教授と本人の指摘の原文，人名，日付は，スキルに書かない——リポジトリは公開されている．由来は，一般化した要旨でコミットの本文に残す．
+- スキルの規則がこの文書と食い違えば，この文書を優先し，食い違いを報告に挙げる．
 
 ## 書き方は，媒体によらず同じにする
 
@@ -62,7 +88,6 @@
 - 手元で確かめられることは確かめてから終える．実行機（重み・データ・GPU）が無くても，conda 環境 `taskalign`（[README.md](README.md) の「準備」）を使って CPU で，合成した GQA 形式の小さな入力と事前学習の SmolVLM-500M から，端から端まで通す．入力と出力はスクラッチに置き（`datasets/` に置くと本物と紛れる），書き出した重みは終えたら消す．`python -I` は `PYTHONDONTWRITEBYTECODE` を無視するので，`-B` も付ける．lint（`ruff check taskalign scripts`）は必ず通す．構文の誤りも ruff が拾うので，`py_compile` は走らせない（`PYTHONDONTWRITEBYTECODE=1` を立てても `__pycache__` を作る）．
 - 本人の挙げた留意点も疑う．前提が成り立たないか，別の読み方のほうが問いに合うと判断したら，判断と理由を報告に書いたうえで，よりよいと考える形で進める．
 - 資料に手を入れるときは，頼まれた箇所だけでなく，その資料の全体をいまの規定に照らして直す．規定は資料より後に育つので，前に作った資料ほど規定から外れている——どの資料が未対応かを覚えておく代わりに，触れるたびに全体を揃える．
-- 発表の成果物（`presentations/` の pptx など）を更新したら，そのたびにファイルを本人に送り，ダウンロードできるようにする．GitHub から取りに行く手間を省くための本人の指示（2026-10-29）である．
 - **確定版にするときは，変えた範囲に必ず仕上げを通す．** 記録どうしの一致だけでは確定版にならない．「確定版にして」は仕上げまで含む，という本人の指示（2026-10-30）である．
 
 ### 仕上げの基準と確かめ方
@@ -97,16 +122,12 @@ tmp/ は git の外にあり，どこにも控えが無い．置いてよいの�
 | `<資料>/`（例 `poster/`） | いま作っている資料の土台．一つの資料に一つ | 資料を確定し，直す見込みが無くなったら |
 | `handoff-<YYYY-MM-DD>.md`，`run-<名前>.sh` | 進行中の引き継ぎと，走らせるジョブ | 済んだら |
 
-- 教授に送った版は `professor/` に，資料のファイル名に送った日を足した名で置く（`20261116_PCSJ-IMPS2026_ポスター_20261105.pptx`）．指摘の原文は，対象の版の名に `_コメント.md` を足した名で隣に置く．どの版への指摘かが名前で分かり，指摘と版を取り違えない．
-- 本人の指摘も教授の指摘と同じく，対象の版と対にして `review/` に同じ名の決まりで置く．後で資料が変わっても，昔の指摘に照らして直せる．教授に送るまでの本人の指摘は，回を重ねても，送る前の最初の版の名を持つ一つのファイルに，回ごとの見出しを立てて足していく（本人の指示，2026-11-12）．
-- `professor/` と `review/` に置く pptx には，同じ名の pdf を隣に置く．pptx はプレビューで見られないので，本人は pdf で確かめる（本人の指示，2026-11-12）．教授の指摘を反映した版には反映箇所の pdf も作り，版の名に `_反映箇所.pdf` を足した名で `review/` に置く（同）．
-- 本人が確定版に「承認」と言ったら，その版を教授に送る版とし，送付文の案を示す（前回の指摘への感謝から始める．Slack 向けに簡潔に，「、。」で，署名なし．「先生、」の呼びかけ，締切など相手が知っていること，前回の版の日付，印刷などこちらの予定は書かない——本人の指示，2026-11-12）．送るのは本人である（本人の指示，2026-11-08）．
-- 承認した版を送ったかは本人にしか分からないので，本人に確かめる．送ったと聞いたら，その版を送った日の名で `professor/` に置き，`tmp/README.md` に足す．送っていない途中の版は，git に無くても `professor/` に置かない．本人の指示（2026-11-07）である——11/6 の版を送った版と取り違えた．
+- `professor/` と `review/` に置く版と指摘の名の付け方，pdf の添え方，承認と送付の扱いは，スキル reflect-remarks の [rules.md](.claude/skills/reflect-remarks/rules.md) が持つ．教授か本人の指摘が届いたとき，本人が版を「承認」と言ったとき，送ったと告げたときは，そのスキルを使う．
 - `trip/` に出張の控えがある間は，会話の始めにそれを読み，今日の日付に照らして近い期日を本人に知らせ，次の一手を示す．出張の事柄は Claude の記憶でなく控えに書き，状況が変わればそこを直す．記憶が無くても会話を続けられるようにするための，本人の指示（2026-11-14）である．
 - 土台の中の資料のファイル名は，`presentations/` の名と同じにする．
 - 土台は版ごとに複製しない．日付の付いた作業フォルダを作らず，同じフォルダを直す．残すべき版は `professor/` か git に置く．土台には，作り直せない元（スクリプト・素材）だけを置き，生成物は確定のたびに消す．
 - 切り抜き・試し書き・一度きりのスクリプトは，tmp/ でなくスクラッチパッドに置く．
-- 消すときは完全に消さず，ごみ箱へ送る．教授に送った版は，git にあると確かめたものでも消さない．
+- 消すときは完全に消さず，ごみ箱へ送る．
 - 崩れたら気づけるよう，Stop フック（[scripts/check_tidy.py](scripts/check_tidy.py)）が，ターンの終わりに，tmp/ の直下にある表の外のファイルと，名に YYYY-MM-DD の形の日付を持つフォルダ，およびリポジトリの `__pycache__`（`.venv`・`datasets`・`runs`・`snapshots` の中は除く）を見る．
 
 `__pycache__` は作らない．環境変数 `PYTHONDONTWRITEBYTECODE=1` を立てる：Claude のセッションは [.claude/settings.json](.claude/settings.json) で，ノートPCはユーザーの環境変数で，研究室機は conda 環境 `taskalign` の変数で（`conda env config vars set`．[README.md](README.md) の「準備」にある）．

@@ -7,7 +7,7 @@
                              違うかと戻し方を stderr に出して終了コード 2
 
 検査項目の出どころは三つ——公式サンプル（template/）の定め，アップロード画面の定め，
-../principles.md §3・§9 の記法と走査．
+スキル write-paper（.claude/skills/write-paper/）の typesetting.md の記法と，scan.md・venues/pcsj-imps.md の走査．
 
 フックが組版しないのは，締切を過ぎた原稿を変えないためである．組み直せば，アップロードした
 PDF と同じ tex からでも manuscript.pdf が書き換わりうる．フックは提出版との一致だけを見て，
@@ -42,7 +42,7 @@ ABSTRACT_CHARS = 300                # 和文アブストラクトは 300 字程�
 MAX_PDF_BYTES = 3 * 1024 * 1024     # 3MB を超えると更新されない
 REGISTERED_TITLE = "タスク類似性に基づく内部表現整合学習が視覚言語モデルの出力に与える影響"
 REGISTERED_AUTHORS = ("中野 友晴", "杉村 大輔")
-# principles.md の定め
+# スキル write-paper の typesetting.md の定め
 LABEL_PREFIXES = ("chap", "sec", "tab", "fig", "eq")
 SPACING_EXCEPTION = r"〒\hspace{0pt}"   # 公式サンプル由来の定型だけは手動空白を許す
 
