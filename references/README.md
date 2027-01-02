@@ -20,6 +20,10 @@
 | [hydra-effect](hydra-effect.md) | McGrath ら，The Hydra Effect: Emergent Self-repair in Language Model Computations |
 | [global-workspace](global-workspace.md) | Gurnee ら，Verbalizable Representations Form a Global Workspace in Language Models |
 | [smolvlm](smolvlm.md) | Marafioti ら，SmolVLM: Redefining small and efficient multimodal models |
+| [sixteen-heads](sixteen-heads.md) | Michel ら，Are Sixteen Heads Really Better than One? |
+| [minitron](minitron.md) | Muralidharan ら，Compact Language Models via Pruning and Knowledge Distillation |
+| [llm-pruner](llm-pruner.md) | Ma ら，LLM-Pruner: On the Structural Pruning of Large Language Models |
+| [ecoflap](ecoflap.md) | Sung ら，ECoFLaP: Efficient Coarse-to-Fine Layer-wise Pruning for Vision-Language Models |
 
 ## 研究文書が引いていない，関連する論文
 
@@ -95,24 +99,20 @@
 
 ### モデルの圧縮と冗長さ
 
-研究文書 §8.6 で，残す注意ヘッドと MLP のニューロンを選ぶ基準を決めるために，2026-12-12 に原典の全文から書いた．どの原典も，ある部品を除いたときに別の部品がその働きを担うか（研究文書の言う冗長さ）は測っていない．
+研究文書 §8.6 で，残す注意ヘッドと MLP のニューロンを選ぶ基準を決めるために，2026-12-12 に原典の全文から書いた．同じときに書いた要約のうち，研究文書が引く4本（sixteen-heads，minitron，llm-pruner，ecoflap）は，「研究文書が引く論文」に置く．どの原典も，ある部品を除いたときに別の部品がその働きを担うか（研究文書の言う冗長さ）は測っていない．
 
 | 要約 | 論文が示したこと | 関わる節 |
 | --- | --- | --- |
-| [sixteen-heads](sixteen-heads.md) | 学習済みの Transformer（WMT の翻訳モデルと，MNLI で微調整した BERT）では，多くの注意ヘッドを1本ずつ除いても性能が有意に変わらない．マスク変数についての損失の勾配の絶対値の期待値でモデル全体のヘッドを並べ，再学習せずに刈ると，WMT で 20%，BERT で 40% までは目立った低下が無い（Michel ら，NeurIPS 2019） | §8.6 |
 | [transformer-redundancy](transformer-redundancy.md) | BERT と XLNet の層の出力の次元を活性の相関でまとめ，各まとまりから1つ残すと，下流の分類器の平均精度を保ったまま BERT で 85% を除けた．除いたのは分類器に渡す特徴で，ネットワークの部品ではない（Dalvi ら，EMNLP 2020） | §8.6 |
-| [llm-pruner](llm-pruner.md) | 依存し合う重みをグループにまとめ，次トークン予測の損失の Taylor 近似で重要度を見積もって削り，LoRA で回復させる．LLaMA-7B のパラメタの 20% を削ると，7課題の平均正解率は 63.25 から 59.23–60.07 に下がる（Ma ら，NeurIPS 2023） | §8.6 |
 | [flap](flap.md) | 入力チャネルごとの試料間の分散に重みの列のノルムの二乗を掛けて重要度とし，層・モジュールごとに標準化して全体で並べ，削った分をバイアスで補う．再学習なしで LLaMA-7B の 20% を削ると，平均正解率は 63.25 から 62.08 に下がる（An ら，AAAI 2024） | §8.6 |
-| [minitron](minitron.md) | Nemotron-4 15B の注意ヘッド・MLP のニューロン・埋め込みのチャネルを，較正データ 1024 件の活性で順位づけて一度に削り，logit の蒸留で再学習すると，同規模の既存モデルに並ぶ 8B・4B が得られた．回復の後の比較では，幅の枝刈りが深さに，蒸留が正解ラベルでの再学習に勝った（Muralidharan ら，NeurIPS 2024） | §8.6 |
 | [sheared-llama](sheared-llama.md) | 層・隠れ次元・ヘッド・中間次元に置いたマスクを，目標の形に向けたラグランジュ乗数つきの ℓ0 制約で学習して LLaMA2-7B を全層同じ形の 1.3B・2.7B に削り，領域ごとの損失で配分を動かす継続学習で，同規模の公開モデルを下流タスクの平均で上回った（Xia ら，ICLR 2024） | §8.6 |
-| [ecoflap](ecoflap.md) | 視覚言語モデルの重みを1回で削るとき，層ごとの割合を大局の重要度（ゼロ次近似の勾配）で先に決めてから，層の中の重みを局所の基準で選ぶと，全層に同じ割合を当てるより性能が保たれ，差は削る割合が高いほど開く．削るのは個々の重みである（Sung ら，ICLR 2024） | §8.6 |
 | [multiflow](multiflow.md) | 事前学習済みの視覚言語モデルを未知のタスクに向けて1回だけ削るとき，重みの大きさにその両端のニューロンの活性の強さを掛けて選び，層ごとの残す数をモダリティごとの重みの分布から決めると，既存の手法と並ぶか上回る．削るのは個々の重みである（Farina ら，CVPR 2024） | §8.6 |
 
 ### 実装と統計
 
 | 要約 | 論文が示したこと | 関わる節 |
 | --- | --- | --- |
-| [schedule-free](schedule-free.md) | 学習率スケジュールを使わず，補間と平均の3系列で，停止時刻を事前に定めずに cosine スケジュールに並ぶか上回る最適化法を示した（Defazio ら，NeurIPS 2024）．実装が使う最適化器の元の論文で，研究文書は最適化器に触れていない | — |
+| [schedule-free](schedule-free.md) | 学習率スケジュールを使わず，補間と平均の3系列で，停止時刻を事前に定めずに cosine スケジュールに並ぶか上回る最適化法を示した（Defazio ら，NeurIPS 2024）．実装が使う最適化器の元の論文で，研究文書は，評価に使う重みの説明で手法の名だけを挙げる | §8.5 第4歩 |
 | [ml-variance](ml-variance.md) | ベンチマークの性能は複数の乱数源で揺れ，データの bootstrap が最大の分散源であると示し，乱数源の無作為化と P(A>B) による判定を勧めた（Bouthillier ら，MLSys 2021） | §4.3 |
 
 ## 下書きにあって，取り込まなかったもの

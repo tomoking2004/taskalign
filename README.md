@@ -253,7 +253,7 @@ nohup systemd-run --user --scope --quiet --unit="$NAME" sh -c 'bash "$JOB"/scrip
 始める前に，GPU が空いているかを見る．次が何も出さなければ，学習や分析のプロセスは無い．
 
 ```bash
-ps -eo user,pid,etime,args | grep -E '[p]ython.*(sweep|train|probe_|summarize_)'
+ps -eo user,pid,etime,args | grep -E '[p]ython.*(sweep|train|probe_|summarize_|rank_|stratify_|normalize_|audit_)'
 ```
 
 始めて数秒おいたら，ジョブが自分の scope に入ったかを見る．`…/app.slice/run-plan-<時刻>.scope` と出ればよい．

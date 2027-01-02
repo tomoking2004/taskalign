@@ -248,5 +248,9 @@ $$
 - B.-K. Lee ら「VLsI: Verbalized Layers-to-Interactions from Large to Small Vision Language Models」CVPR 2025．<https://arxiv.org/abs/2412.01822>
 - T. McGrath ら「The Hydra Effect: Emergent Self-repair in Language Model Computations」2023．<https://arxiv.org/abs/2307.15771>
 - W. Gurnee ら「Verbalizable Representations Form a Global Workspace in Language Models」Transformer Circuits Thread 2026．<https://transformer-circuits.pub/2026/workspace/index.html>
+- P. Michel ら「Are Sixteen Heads Really Better than One?」NeurIPS 2019．<https://arxiv.org/abs/1905.10650>
+- S. Muralidharan ら「Compact Language Models via Pruning and Knowledge Distillation」NeurIPS 2024．<https://arxiv.org/abs/2407.14679>
+- X. Ma ら「LLM-Pruner: On the Structural Pruning of Large Language Models」NeurIPS 2023．<https://arxiv.org/abs/2305.11627>
+- Y.-L. Sung ら「ECoFLaP: Efficient Coarse-to-Fine Layer-wise Pruning for Vision-Language Models」ICLR 2024．<https://arxiv.org/abs/2310.02998>
 - A. Marafioti ら「SmolVLM: Redefining Small and Efficient Multimodal Models」2025．<https://arxiv.org/abs/2504.05299>
 - SmolVLM-500M-Instruct（使用モデル）．<https://huggingface.co/HuggingFaceTB/SmolVLM-500M-Instruct>
